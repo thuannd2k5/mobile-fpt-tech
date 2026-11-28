@@ -19,6 +19,7 @@ import {
     callFetchLeads,
     callFetchPermissions,
     callFetchRoles,
+    callFetchRooms,
     callFetchUsers,
 } from '@/api';
 import { FptEmptyState, FptLoading } from '@/components/common';
@@ -29,6 +30,7 @@ type AdminModule =
     | 'permissions'
     | 'courses'
     | 'classrooms'
+    | 'rooms'
     | 'invoices'
     | 'leads';
 
@@ -38,6 +40,7 @@ const moduleResource: Record<AdminModule, string> = {
     permissions: 'permissions',
     courses: 'courses',
     classrooms: 'classrooms',
+    rooms: 'rooms',
     invoices: 'invoices',
     leads: 'leads',
 };
@@ -85,6 +88,13 @@ const modules: {
         background: '#ECFEFF',
     },
     {
+        key: 'rooms',
+        label: 'Phòng học',
+        icon: 'business-outline',
+        color: '#0D9488',
+        background: '#F0FDFA',
+    },
+    {
         key: 'invoices',
         label: 'Hóa đơn',
         icon: 'receipt-outline',
@@ -106,6 +116,7 @@ const requestByModule: Record<AdminModule, () => Promise<any>> = {
     permissions: () => callFetchPermissions('pageSize=1'),
     courses: () => callFetchCourse('pageSize=1'),
     classrooms: () => callFetchClassroom('pageSize=1'),
+    rooms: () => callFetchRooms('pageSize=1'),
     invoices: () => callFetchInvoices('pageSize=1'),
     leads: () => callFetchLeads('pageSize=1'),
 };

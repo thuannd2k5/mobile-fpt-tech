@@ -5,3 +5,6 @@ export * from './FptBadge';
 export * from './FptHeader';
 export * from './FptLoading';
 export * from './FptEmptyState';
+export * from './FptTimePicker';
+export * from './FptWeekdayPicker';
+export * from './FptDatePicker';

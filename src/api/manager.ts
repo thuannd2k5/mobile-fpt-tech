@@ -1,5 +1,5 @@
 import axios from './axios-customize';
-import { IBackendRes, IClassroomWithDetails, ICourse, IModelPaginate } from '@/types/backend';
+import { IBackendRes, IClassroomWithDetails, ICourse, IModelPaginate, IRoom } from '@/types/backend';
 
 export interface ManagerPerson {
     _id: string;
@@ -37,6 +37,9 @@ export interface CreateManagerClassroom {
     max_student: string;
     start_time: string;
     end_time: string;
+    days_of_week?: string[];
+    start_date?: string;
+    end_date?: string;
     status: 'OPEN';
 }
 
@@ -160,6 +163,49 @@ const allPages = async <T>(path: string, query: Record<string, string> = {}) => 
     }
     return result;
 };
+
+export const fetchManagerRooms = (page = 1, availability?: boolean) =>
+    fetchPage<IRoom>(
+        '/rooms',
+        page,
+        availability === undefined ? {} : { isAvailable: String(availability) },
+        50,
+    );
+
+export const fetchAvailableRooms = async (
+    startTime?: string,
+    endTime?: string,
+    excludeClassId?: string,
+    daysOfWeek?: string[],
+    startDate?: string,
+    endDate?: string,
+) => {
+    const params = new URLSearchParams();
+    if (startTime?.trim()) params.set('start_time', startTime.trim());
+    if (endTime?.trim()) params.set('end_time', endTime.trim());
+    if (excludeClassId?.trim()) params.set('excludeClassId', excludeClassId.trim());
+    if (daysOfWeek?.length) params.set('days_of_week', daysOfWeek.join(','));
+    if (startDate?.trim()) params.set('start_date', startDate.trim());
+    if (endDate?.trim()) params.set('end_date', endDate.trim());
+    const qs = params.toString();
+    return dataOf(
+        await axios.get<unknown, IBackendRes<IRoom[]>>(
+            qs ? `/rooms/available?${qs}` : '/rooms/available',
+        ),
+    );
+};
+
+export const createManagerRoom = async (payload: { name: string; isAvailable?: boolean }) =>
+    dataOf(await axios.post<unknown, IBackendRes<IRoom>>('/rooms', payload));
+
+export const updateManagerRoom = async (
+    id: string,
+    payload: { name?: string; isAvailable?: boolean },
+) =>
+    dataOf(await axios.patch<unknown, IBackendRes<{ matchedCount?: number }>>(`/rooms/${id}`, payload));
+
+export const deleteManagerRoom = async (id: string) =>
+    dataOf(await axios.delete<unknown, IBackendRes<unknown>>(`/rooms/${id}`));
 
 export const fetchManagerClassOptions = async () => {
     const [courses, users] = await Promise.all([

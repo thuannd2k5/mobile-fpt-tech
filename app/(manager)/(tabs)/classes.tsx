@@ -1,7 +1,8 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Text, TouchableOpacity, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import {
+  fetchAvailableRooms,
   fetchManagerClassOptions,
   fetchManagerClasses,
   managerErrorMessage,
@@ -12,6 +13,7 @@ import {
   IClassroomWithDetails,
   ICourse,
   IModelPaginate,
+  IRoom,
 } from "@/types/backend";
 import {
   RoleHero,
@@ -23,6 +25,9 @@ import { FptButton } from "@/components/common/FptButton";
 import { FptEmptyState } from "@/components/common/FptEmptyState";
 import FptErrorBanner from "@/components/common/FptErrorBanner";
 import { FptInput } from "@/components/common/FptInput";
+import { FptTimePicker } from "@/components/common/FptTimePicker";
+import { FptWeekdayPicker, formatWeekdaysLabel } from "@/components/common/FptWeekdayPicker";
+import { FptDatePicker, formatDateVi } from "@/components/common/FptDatePicker";
 import { FptLoading } from "@/components/common/FptLoading";
 import { ManagerChoice } from "@/features/manager/ManagerChoice";
 import { useAppSelector } from "@/redux/hooks";
@@ -45,6 +50,9 @@ type ClassDraft = {
   max_student: string;
   start_time: string;
   end_time: string;
+  days_of_week: string[];
+  start_date: string;
+  end_date: string;
   status: "OPEN" | "FULL" | "COMPLETED" | "CANCELLED";
 };
 
@@ -62,6 +70,9 @@ const makeDraft = (classroom: IClassroomWithDetails): ClassDraft => ({
   max_student: String(classroom.max_student ?? ""),
   start_time: classroom.start_time || "",
   end_time: classroom.end_time || "",
+  days_of_week: Array.isArray(classroom.days_of_week) ? classroom.days_of_week : [],
+  start_date: classroom.start_date || "",
+  end_date: classroom.end_date || "",
   status: ["OPEN", "FULL", "COMPLETED", "CANCELLED"].includes(
     classroom.status || "",
   )
@@ -87,6 +98,7 @@ export default function ManagerClasses() {
   const [draft, setDraft] = useState<ClassDraft>();
   const [courses, setCourses] = useState<ICourse[]>([]);
   const [teachers, setTeachers] = useState<ManagerPerson[]>([]);
+  const [rooms, setRooms] = useState<IRoom[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -110,7 +122,17 @@ export default function ManagerClasses() {
     setLoadingOptions(true);
     setFormError("");
     try {
-      const options = await fetchManagerClassOptions();
+      const [options, availableRooms] = await Promise.all([
+        fetchManagerClassOptions(),
+        fetchAvailableRooms(
+          selected.start_time,
+          selected.end_time,
+          selected._id,
+          selected.days_of_week,
+          selected.start_date,
+          selected.end_date,
+        ).catch(() => [] as IRoom[]),
+      ]);
       const courseId =
         typeof selected.course_id === "object"
           ? selected.course_id?._id
@@ -138,8 +160,23 @@ export default function ManagerClasses() {
           status: "INACTIVE",
         });
       }
+      const roomOptions = availableRooms.filter(
+        (item) => item.isFreeInSlot !== false || item.name === selected.room,
+      );
+      if (
+        selected.room &&
+        !roomOptions.some((item) => item.name === selected.room)
+      ) {
+        roomOptions.unshift({
+          _id: selected.room,
+          name: selected.room,
+          isAvailable: true,
+          isFreeInSlot: true,
+        });
+      }
       setCourses(options.courses);
       setTeachers(options.teachers);
+      setRooms(roomOptions);
       setDraft(makeDraft(selected));
       setIsEditing(true);
     } catch (reason) {
@@ -150,6 +187,58 @@ export default function ManagerClasses() {
       setLoadingOptions(false);
     }
   };
+
+  useEffect(() => {
+    if (!isEditing || !draft || !selected?._id) return;
+    const time = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (
+      !time.test(draft.start_time.trim()) ||
+      !time.test(draft.end_time.trim()) ||
+      draft.start_time.trim() >= draft.end_time.trim()
+    ) {
+      return;
+    }
+    let cancelled = false;
+    void fetchAvailableRooms(
+      draft.start_time.trim(),
+      draft.end_time.trim(),
+      selected._id,
+      draft.days_of_week,
+      draft.start_date,
+      draft.end_date,
+    )
+      .then((nextRooms) => {
+        if (cancelled) return;
+        const roomOptions = nextRooms.filter(
+          (item) => item.isFreeInSlot !== false || item.name === selected.room,
+        );
+        if (
+          selected.room &&
+          !roomOptions.some((item) => item.name === selected.room)
+        ) {
+          roomOptions.unshift({
+            _id: selected.room,
+            name: selected.room,
+            isAvailable: true,
+            isFreeInSlot: true,
+          });
+        }
+        setRooms(roomOptions);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isEditing,
+    draft?.start_time,
+    draft?.end_time,
+    draft?.days_of_week,
+    draft?.start_date,
+    draft?.end_date,
+    selected?._id,
+    selected?.room,
+  ]);
 
   const save = async () => {
     if (!selected?._id || !draft || !canEdit || saving) return;
@@ -181,6 +270,11 @@ export default function ManagerClasses() {
       return;
     }
 
+    if (draft.start_date && draft.end_date && draft.start_date > draft.end_date) {
+      setFormError("Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.");
+      return;
+    }
+
     setSaving(true);
     setFormError("");
     try {
@@ -193,6 +287,9 @@ export default function ManagerClasses() {
         max_student: String(capacity),
         start_time: draft.start_time.trim(),
         end_time: draft.end_time.trim(),
+        days_of_week: draft.days_of_week,
+        start_date: draft.start_date || undefined,
+        end_date: draft.end_date || undefined,
         status: draft.status,
       });
       const course = courses.find((item) => item._id === draft.course_id);
@@ -366,15 +463,25 @@ export default function ManagerClasses() {
                     }
                     editable={!saving}
                   />
-                  <FptInput
+                  <ManagerChoice
                     label="Phòng học *"
                     value={draft.room}
-                    onChangeText={(room) =>
+                    disabled={saving}
+                    options={rooms.map((item) => ({
+                      id: item.name,
+                      title: item.name,
+                      subtitle:
+                        item.name === selected.room
+                          ? "Phòng hiện tại của lớp"
+                          : item.busySlots?.length
+                            ? `Trống khung giờ này · Lớp khác: ${item.busySlots.map((s) => `${s.start_time}-${s.end_time}`).join(", ")}`
+                            : "Trống cả ngày",
+                    }))}
+                    onSelect={(room) =>
                       setDraft((current) =>
                         current ? { ...current, room } : current,
                       )
                     }
-                    editable={!saving}
                   />
                   <FptInput
                     label="Sĩ số tối đa *"
@@ -387,29 +494,57 @@ export default function ManagerClasses() {
                     keyboardType="number-pad"
                     editable={!saving}
                   />
-                  <FptInput
+                  <FptWeekdayPicker
+                    label="Thứ học trong tuần"
+                    value={draft.days_of_week}
+                    onChange={(days_of_week) =>
+                      setDraft((current) =>
+                        current ? { ...current, days_of_week } : current,
+                      )
+                    }
+                    disabled={saving}
+                  />
+                  <FptDatePicker
+                    label="Ngày bắt đầu"
+                    value={draft.start_date}
+                    onChange={(start_date) =>
+                      setDraft((current) =>
+                        current ? { ...current, start_date } : current,
+                      )
+                    }
+                    disabled={saving}
+                  />
+                  <FptDatePicker
+                    label="Ngày kết thúc"
+                    value={draft.end_date}
+                    onChange={(end_date) =>
+                      setDraft((current) =>
+                        current ? { ...current, end_date } : current,
+                      )
+                    }
+                    quickBaseDate={draft.start_date}
+                    showDurationPresets
+                    disabled={saving}
+                  />
+                  <FptTimePicker
                     label="Giờ bắt đầu *"
                     value={draft.start_time}
-                    onChangeText={(start_time) =>
+                    onChange={(start_time) =>
                       setDraft((current) =>
                         current ? { ...current, start_time } : current,
                       )
                     }
-                    placeholder="HH:mm"
-                    maxLength={5}
-                    editable={!saving}
+                    disabled={saving}
                   />
-                  <FptInput
+                  <FptTimePicker
                     label="Giờ kết thúc *"
                     value={draft.end_time}
-                    onChangeText={(end_time) =>
+                    onChange={(end_time) =>
                       setDraft((current) =>
                         current ? { ...current, end_time } : current,
                       )
                     }
-                    placeholder="HH:mm"
-                    maxLength={5}
-                    editable={!saving}
+                    disabled={saving}
                   />
                   <Text className="mb-2 mt-2 text-sm font-semibold text-slate-700">
                     Trạng thái
@@ -500,6 +635,20 @@ export default function ManagerClasses() {
                   title="Khung giờ"
                   subtitle={`${selected.start_time || "—"} – ${selected.end_time || "—"}`}
                   icon="time-outline"
+                />
+                <RoleTile
+                  title="Lịch học trong tuần"
+                  subtitle={formatWeekdaysLabel(selected.days_of_week)}
+                  icon="calendar-outline"
+                />
+                <RoleTile
+                  title="Thời gian khóa học"
+                  subtitle={
+                    selected.start_date || selected.end_date
+                      ? `${formatDateVi(selected.start_date) || "—"} → ${formatDateVi(selected.end_date) || "—"}`
+                      : "Chưa thiết lập ngày"
+                  }
+                  icon="calendar-number-outline"
                 />
                 <RoleTile
                   title="Sĩ số tối đa"

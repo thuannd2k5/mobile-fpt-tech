@@ -13,12 +13,16 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAppSelector } from "@/redux/hooks";
 import {
   callCreatePermission,
+  callCreateRoom,
+  callDeleteRoom,
+  callFetchAvailableRooms,
   callFetchClassroom,
   callFetchCourse,
   callFetchInvoices,
   callFetchLeads,
   callFetchPermissions,
   callFetchRoles,
+  callFetchRooms,
   callFetchUsers,
 } from "@/api";
 import axios from "@/api/axios-customize";
@@ -33,10 +37,15 @@ import {
 } from "@/utils/courseSuggestions";
 import {
   FptButton,
+  FptDatePicker,
   FptEmptyState,
   FptHeader,
   FptInput,
   FptLoading,
+  FptTimePicker,
+  FptWeekdayPicker,
+  formatDateVi,
+  formatWeekdaysLabel,
 } from "@/components/common";
 import FptErrorBanner from "@/components/common/FptErrorBanner";
 
@@ -47,9 +56,10 @@ type ModuleKey =
   | "permissions"
   | "courses"
   | "classrooms"
+  | "rooms"
   | "invoices"
   | "leads";
-type EditableModule = "courses" | "classrooms" | "invoices" | "leads";
+type EditableModule = "courses" | "classrooms" | "rooms" | "invoices" | "leads";
 type FieldDefinition = {
   key: string;
   label: string;
@@ -103,6 +113,12 @@ const definitions: Record<
     detail: (item) =>
       `${item.course_id?.name || "Chưa có khóa học"} · ${item.status || "N/A"}`,
   },
+  rooms: {
+    title: "Phòng học",
+    request: () => callFetchRooms("pageSize=100"),
+    label: (item) => `Phòng ${item.name || "Chưa đặt tên"}`,
+    detail: (item) => (item.isAvailable ? "Còn trống" : "Đang sử dụng"),
+  },
   invoices: {
     title: "Hóa đơn",
     request: () => callFetchInvoices("pageSize=100&populate=enrollment_id"),
@@ -126,6 +142,7 @@ const definitions: Record<
 const editableModules: EditableModule[] = [
   "courses",
   "classrooms",
+  "rooms",
   "invoices",
   "leads",
 ];
@@ -140,11 +157,11 @@ const editableFields: Record<EditableModule, FieldDefinition[]> = {
   ],
   classrooms: [
     { key: "class_name", label: "Tên lớp" },
-    { key: "room", label: "Phòng học" },
     { key: "max_student", label: "Sĩ số tối đa", keyboardType: "numeric" },
     { key: "start_time", label: "Giờ bắt đầu (HH:mm)" },
     { key: "end_time", label: "Giờ kết thúc (HH:mm)" },
   ],
+  rooms: [{ key: "name", label: "Tên phòng học" }],
   invoices: [
     { key: "amount", label: "Học phí", keyboardType: "decimal-pad" },
     { key: "discount_amount", label: "Giảm trừ", keyboardType: "decimal-pad" },
@@ -161,6 +178,7 @@ const editableFields: Record<EditableModule, FieldDefinition[]> = {
 const statusChoices: Record<EditableModule, string[]> = {
   courses: ["ACTIVE", "INACTIVE"],
   classrooms: ["OPEN", "FULL", "COMPLETED", "CANCELLED"],
+  rooms: ["AVAILABLE", "OCCUPIED"],
   invoices: ["UNPAID", "WAITING_CONFIRMATION", "PARTIAL", "PAID", "CANCELLED"],
   leads: ["NEW", "CONTACTED", "ENROLLED", "CANCELLED"],
 };
@@ -168,6 +186,7 @@ const statusChoices: Record<EditableModule, string[]> = {
 const closeStatus: Record<EditableModule, string> = {
   courses: "INACTIVE",
   classrooms: "CANCELLED",
+  rooms: "OCCUPIED",
   invoices: "CANCELLED",
   leads: "CANCELLED",
 };
@@ -175,6 +194,7 @@ const closeStatus: Record<EditableModule, string> = {
 const reopenStatus: Record<EditableModule, string> = {
   courses: "ACTIVE",
   classrooms: "OPEN",
+  rooms: "AVAILABLE",
   invoices: "UNPAID",
   leads: "NEW",
 };
@@ -182,6 +202,7 @@ const reopenStatus: Record<EditableModule, string> = {
 const statusActionLabels: Record<EditableModule, [string, string]> = {
   courses: ["Đóng khóa học", "Mở lại khóa học"],
   classrooms: ["Đóng lớp học", "Mở lại lớp học"],
+  rooms: ["Đánh dấu đang sử dụng", "Đánh dấu còn trống"],
   invoices: ["Hủy hóa đơn", "Mở lại hóa đơn"],
   leads: ["Đóng khách hàng", "Mở lại khách hàng"],
 };
@@ -254,7 +275,14 @@ const recordDetails = (module: ModuleKey, item: AdminRecord) => {
       ["Sĩ số tối đa", item.max_student],
       ["Giờ bắt đầu", item.start_time],
       ["Giờ kết thúc", item.end_time],
+      ["Lịch học", formatWeekdaysLabel(item.days_of_week)],
+      ["Ngày bắt đầu", formatDateVi(item.start_date) || "Chưa cập nhật"],
+      ["Ngày kết thúc", formatDateVi(item.end_date) || "Chưa cập nhật"],
       ["Trạng thái", item.status],
+    ],
+    rooms: [
+      ["Tên phòng", item.name],
+      ["Tình trạng", item.isAvailable ? "Còn trống" : "Đang sử dụng"],
     ],
     invoices: [
       ["Học viên", item.enrollment_id?.student_id?.name],
@@ -286,6 +314,15 @@ const parseDraft = (item: AdminRecord, module: EditableModule) => {
   if (module === "classrooms") {
     draft.course_id = asId(item.course_id);
     draft.teacher_id = asId(item.teacher_id);
+    draft.room = item.room ? String(item.room) : "";
+    draft.days_of_week = Array.isArray(item.days_of_week)
+      ? item.days_of_week.join(",")
+      : "";
+    draft.start_date = item.start_date ? String(item.start_date) : "";
+    draft.end_date = item.end_date ? String(item.end_date) : "";
+  }
+  if (module === "rooms") {
+    draft.status = item.isAvailable ? "AVAILABLE" : "OCCUPIED";
   }
   if (module === "invoices") {
     draft.status = item.status || "UNPAID";
@@ -329,8 +366,11 @@ export default function AdminModuleScreen() {
     module: "",
   });
   const [showPermissionForm, setShowPermissionForm] = useState(false);
+  const [showRoomForm, setShowRoomForm] = useState(false);
+  const [newRoomName, setNewRoomName] = useState("");
   const [courses, setCourses] = useState<AdminRecord[]>([]);
   const [teachers, setTeachers] = useState<AdminRecord[]>([]);
+  const [rooms, setRooms] = useState<AdminRecord[]>([]);
   const [loadingOptions, setLoadingOptions] = useState(false);
   const [editorError, setEditorError] = useState("");
   const [statusError, setStatusError] = useState("");
@@ -349,6 +389,10 @@ export default function AdminModuleScreen() {
   const canCreatePermission =
     key === "permissions" &&
     canUse(user.permissions, "POST", "/api/v1/permissions");
+  const canCreateRoom =
+    key === "rooms" && canUse(user.permissions, "POST", "/api/v1/rooms");
+  const canDeleteRoom =
+    key === "rooms" && canUse(user.permissions, "DELETE", "/api/v1/rooms/:id");
   const canEdit = (recordModule: EditableModule) =>
     canUse(user.permissions, "PATCH", `/api/v1/${recordModule}/:id`);
 
@@ -392,6 +436,60 @@ export default function AdminModuleScreen() {
     [definition, items, query],
   );
 
+  useEffect(() => {
+    if (key !== "classrooms" || !isEditing || !editing?._id) return;
+    const start = (draft.start_time || "").trim();
+    const end = (draft.end_time || "").trim();
+    const time = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (!time.test(start) || !time.test(end) || start >= end) return;
+    let cancelled = false;
+    const parsedDays = (draft.days_of_week || "")
+      .split(",")
+      .map((d) => d.trim())
+      .filter(Boolean);
+    void callFetchAvailableRooms(
+      start,
+      end,
+      editing._id,
+      parsedDays,
+      draft.start_date,
+      draft.end_date,
+    )
+      .then((res) => {
+        if (cancelled) return;
+        const availableRooms = (res.data || []).filter(
+          (candidate: AdminRecord) =>
+            candidate.isFreeInSlot !== false || candidate.name === editing.room,
+        );
+        if (
+          editing.room &&
+          !availableRooms.some((candidate: AdminRecord) => candidate.name === editing.room)
+        ) {
+          availableRooms.unshift({
+            _id: editing.room,
+            name: editing.room,
+            isAvailable: true,
+            isFreeInSlot: true,
+          });
+        }
+        setRooms(availableRooms);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    key,
+    isEditing,
+    editing?._id,
+    editing?.room,
+    draft.start_time,
+    draft.end_time,
+    draft.days_of_week,
+    draft.start_date,
+    draft.end_date,
+  ]);
+
   const openRecord = async (item: AdminRecord) => {
     setEditing(item);
     setIsEditing(false);
@@ -403,9 +501,17 @@ export default function AdminModuleScreen() {
       if (editKey === "classrooms") {
         setLoadingOptions(true);
         try {
-          const [courseResponse, userResponse] = await Promise.all([
+          const [courseResponse, userResponse, roomResponse] = await Promise.all([
             callFetchCourse("pageSize=1000"),
             callFetchUsers("pageSize=1000&populate=role"),
+            callFetchAvailableRooms(
+              item.start_time,
+              item.end_time,
+              item._id,
+              item.days_of_week,
+              item.start_date,
+              item.end_date,
+            ).catch(() => ({ data: [] as AdminRecord[] })),
           ]);
           setCourses(courseResponse.data?.result || []);
           const availableTeachers = (userResponse.data?.result || []).filter(
@@ -422,9 +528,26 @@ export default function AdminModuleScreen() {
             availableTeachers.unshift(item.teacher_id);
           }
           setTeachers(availableTeachers);
+
+          const availableRooms = (roomResponse.data || []).filter(
+            (candidate: AdminRecord) =>
+              candidate.isFreeInSlot !== false || candidate.name === item.room,
+          );
+          if (
+            item.room &&
+            !availableRooms.some((candidate: AdminRecord) => candidate.name === item.room)
+          ) {
+            availableRooms.unshift({
+              _id: item.room,
+              name: item.room,
+              isAvailable: true,
+              isFreeInSlot: true,
+            });
+          }
+          setRooms(availableRooms);
         } catch {
           setEditorError(
-            "Không tải được danh sách khóa học hoặc giảng viên. Vui lòng đóng và thử lại.",
+            "Không tải được danh sách khóa học, giảng viên hoặc phòng học. Vui lòng đóng và thử lại.",
           );
         } finally {
           setLoadingOptions(false);
@@ -446,7 +569,15 @@ export default function AdminModuleScreen() {
     editableFields[editKey].forEach(({ key: field }) => {
       payload[field] = draft[field]?.trim() || "";
     });
-    payload.status = draft.status || statusChoices[editKey][0];
+    if (editKey === "rooms") {
+      if (!draft.name?.trim()) {
+        setEditorError("Tên phòng học không được để trống.");
+        return;
+      }
+      payload.isAvailable = (draft.status || "AVAILABLE") === "AVAILABLE";
+    } else {
+      payload.status = draft.status || statusChoices[editKey][0];
+    }
 
     if (editKey === "classrooms") {
       if (!draft.course_id || !draft.teacher_id) {
@@ -455,7 +586,22 @@ export default function AdminModuleScreen() {
       }
       payload.course_id = draft.course_id;
       payload.teacher_id = draft.teacher_id;
-      if (!draft.class_name?.trim() || !draft.room?.trim()) {
+      payload.room = draft.room?.trim() || "";
+      payload.days_of_week = (draft.days_of_week || "")
+        .split(",")
+        .map((d) => d.trim())
+        .filter(Boolean);
+      payload.start_date = draft.start_date?.trim() || undefined;
+      payload.end_date = draft.end_date?.trim() || undefined;
+      if (
+        payload.start_date &&
+        payload.end_date &&
+        String(payload.start_date) > String(payload.end_date)
+      ) {
+        setEditorError("Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.");
+        return;
+      }
+      if (!draft.class_name?.trim() || !String(payload.room).trim()) {
         setEditorError("Tên lớp và phòng học không được để trống.");
         return;
       }
@@ -526,13 +672,21 @@ export default function AdminModuleScreen() {
 
   const changeStatus = (item: AdminRecord, editKey: EditableModule) => {
     if (!item._id || !canEdit(editKey)) return;
-    const nextStatus = currentStatus(editKey, item.status || "")
+    const activeStatus =
+      editKey === "rooms"
+        ? item.isAvailable
+          ? "AVAILABLE"
+          : "OCCUPIED"
+        : item.status || "";
+    const nextStatus = currentStatus(editKey, activeStatus)
       ? reopenStatus[editKey]
       : closeStatus[editKey];
     const action = nextStatus === closeStatus[editKey] ? "đóng" : "mở lại";
     confirmAction(
       `${action[0].toUpperCase()}${action.slice(1)} bản ghi?`,
-      `Trạng thái sẽ chuyển thành ${nextStatus}.`,
+      editKey === "rooms"
+        ? `Phòng sẽ chuyển sang trạng thái ${nextStatus === "AVAILABLE" ? "Còn trống" : "Đang sử dụng"}.`
+        : `Trạng thái sẽ chuyển thành ${nextStatus}.`,
       action,
       () => {
         void (async () => {
@@ -540,13 +694,14 @@ export default function AdminModuleScreen() {
           if (isCurrentRecord) setStatusError("");
           else setError("");
           try {
+            const patchBody =
+              editKey === "rooms"
+                ? { isAvailable: nextStatus === "AVAILABLE" }
+                : { _id: item._id, status: nextStatus };
             const response = await axios.patch<
               any,
               IBackendRes<{ matchedCount?: number }>
-            >(`/${editKey}/${item._id}`, {
-              _id: item._id,
-              status: nextStatus,
-            });
+            >(`/${editKey}/${item._id}`, patchBody);
             if (!response.data || response.data.matchedCount === 0) {
               throw new Error(
                 response.message || "Không tìm thấy bản ghi cần cập nhật.",
@@ -556,7 +711,9 @@ export default function AdminModuleScreen() {
             if (isCurrentRecord) {
               setEditing({
                 ...item,
-                status: nextStatus,
+                ...(editKey === "rooms"
+                  ? { isAvailable: nextStatus === "AVAILABLE" }
+                  : { status: nextStatus }),
               });
               setDraft((current) => ({
                 ...current,
@@ -615,6 +772,57 @@ export default function AdminModuleScreen() {
     }
   };
 
+  const createRoom = async () => {
+    if (!canCreateRoom) return;
+    const trimmed = newRoomName.trim();
+    if (!trimmed) {
+      setEditorError("Vui lòng nhập tên phòng học.");
+      return;
+    }
+    setSaving(true);
+    setEditorError("");
+    try {
+      const response = await callCreateRoom({ name: trimmed, isAvailable: true });
+      if (!response.data) {
+        throw new Error(response.message || "Không tạo được phòng học mới.");
+      }
+      setShowRoomForm(false);
+      setNewRoomName("");
+      await load();
+    } catch (reason: any) {
+      setEditorError(
+        reason?.message || "Không thể tạo phòng học. Vui lòng thử lại.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteRoom = (item: AdminRecord) => {
+    if (!item._id || !canDeleteRoom) return;
+    confirmAction(
+      "Xóa phòng học?",
+      `Bạn có chắc muốn xóa phòng ${item.name}?`,
+      "Xóa",
+      () => {
+        void (async () => {
+          setSaving(true);
+          setStatusError("");
+          try {
+            await callDeleteRoom(item._id);
+            setEditing(null);
+            await load();
+          } catch (reason: any) {
+            setStatusError(reason?.message || "Không thể xóa phòng học.");
+          } finally {
+            setSaving(false);
+          }
+        })();
+      },
+      true,
+    );
+  };
+
   if (!isAuthenticated || !isBackofficeRole(user.role?.name)) return null;
   if (loading && !refreshing)
     return (
@@ -643,6 +851,16 @@ export default function AdminModuleScreen() {
             onPress={() => {
               setEditorError("");
               setShowPermissionForm(true);
+            }}
+          />
+        ) : null}
+        {canCreateRoom ? (
+          <FptButton
+            title="Thêm phòng học"
+            className="mb-3"
+            onPress={() => {
+              setEditorError("");
+              setShowRoomForm(true);
             }}
           />
         ) : null}
@@ -814,10 +1032,61 @@ export default function AdminModuleScreen() {
                         />
                       );
                     }
+                    if (
+                      key === "classrooms" &&
+                      ["start_time", "end_time"].includes(field.key)
+                    ) {
+                      return (
+                        <FptTimePicker
+                          key={field.key}
+                          label={field.label}
+                          value={draft[field.key] || ""}
+                          onChange={(value: string) =>
+                            setDraft((current) => ({
+                              ...current,
+                              [field.key]: value,
+                            }))
+                          }
+                          disabled={saving}
+                        />
+                      );
+                    }
                     return <FptInput key={field.key} {...inputProps} />;
                   })}
                   {key === "classrooms" ? (
                     <>
+                      <FptWeekdayPicker
+                        label="Thứ học trong tuần"
+                        value={(draft.days_of_week || "")
+                          .split(",")
+                          .map((d) => d.trim())
+                          .filter(Boolean)}
+                        onChange={(days) =>
+                          setDraft((current) => ({
+                            ...current,
+                            days_of_week: days.join(","),
+                          }))
+                        }
+                        disabled={saving}
+                      />
+                      <FptDatePicker
+                        label="Ngày bắt đầu"
+                        value={draft.start_date || ""}
+                        onChange={(start_date) =>
+                          setDraft((current) => ({ ...current, start_date }))
+                        }
+                        disabled={saving}
+                      />
+                      <FptDatePicker
+                        label="Ngày kết thúc"
+                        value={draft.end_date || ""}
+                        onChange={(end_date) =>
+                          setDraft((current) => ({ ...current, end_date }))
+                        }
+                        quickBaseDate={draft.start_date}
+                        showDurationPresets
+                        disabled={saving}
+                      />
                       <Text className="mb-2 mt-2 text-sm font-semibold text-slate-700">
                         Khóa học
                       </Text>
@@ -874,6 +1143,42 @@ export default function AdminModuleScreen() {
                       {!loadingOptions && teachers.length === 0 ? (
                         <Text className="mb-3 text-sm text-amber-700">
                           Không có giảng viên đang hoạt động.
+                        </Text>
+                      ) : null}
+                      <Text className="mb-2 mt-3 text-sm font-semibold text-slate-700">
+                        Phòng học (chọn từ phòng còn trống)
+                      </Text>
+                      {rooms.map((roomItem) => (
+                        <TouchableOpacity
+                          key={roomItem._id || roomItem.name}
+                          disabled={saving}
+                          accessibilityRole="radio"
+                          accessibilityState={{
+                            checked: draft.room === roomItem.name,
+                          }}
+                          onPress={() =>
+                            setDraft((current) => ({
+                              ...current,
+                              room: roomItem.name,
+                            }))
+                          }
+                          className={`mb-2 rounded-xl border p-3 ${draft.room === roomItem.name ? "border-fpt-orange bg-orange-50" : "border-slate-200"}`}
+                        >
+                          <Text className="text-sm font-semibold">
+                            {roomItem.name}
+                          </Text>
+                          <Text className="mt-1 text-xs text-slate-500">
+                            {roomItem.name === editing?.room
+                              ? "Phòng hiện tại của lớp"
+                              : roomItem.busySlots?.length
+                                ? `Trống khung giờ này · Lớp khác: ${roomItem.busySlots.map((s: any) => `${s.start_time}-${s.end_time}`).join(", ")}`
+                                : "Trống cả ngày"}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                      {!loadingOptions && rooms.length === 0 ? (
+                        <Text className="mb-3 text-sm text-amber-700">
+                          Không có phòng học còn trống.
                         </Text>
                       ) : null}
                     </>
@@ -948,18 +1253,41 @@ export default function AdminModuleScreen() {
                 ) : null}
                 <FptButton
                   title={
-                    currentStatus(key as EditableModule, editing.status || "")
+                    currentStatus(
+                      key as EditableModule,
+                      key === "rooms"
+                        ? editing.isAvailable
+                          ? "AVAILABLE"
+                          : "OCCUPIED"
+                        : editing.status || "",
+                    )
                       ? statusActionLabels[key as EditableModule][1]
                       : statusActionLabels[key as EditableModule][0]
                   }
                   variant={
-                    currentStatus(key as EditableModule, editing.status || "")
+                    currentStatus(
+                      key as EditableModule,
+                      key === "rooms"
+                        ? editing.isAvailable
+                          ? "AVAILABLE"
+                          : "OCCUPIED"
+                        : editing.status || "",
+                    )
                       ? "secondary"
                       : "danger"
                   }
                   disabled={saving}
                   onPress={() => changeStatus(editing, key as EditableModule)}
                 />
+                {key === "rooms" && canDeleteRoom ? (
+                  <FptButton
+                    title="Xóa phòng học"
+                    variant="danger"
+                    className="mt-2"
+                    disabled={saving}
+                    onPress={() => deleteRoom(editing)}
+                  />
+                ) : null}
               </View>
             ) : null}
           </View>
@@ -1055,6 +1383,51 @@ export default function AdminModuleScreen() {
               <FptErrorBanner
                 message={editorError}
                 onRetry={() => void createPermission()}
+              />
+            ) : null}
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={showRoomForm}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          if (!saving) setShowRoomForm(false);
+        }}
+      >
+        <View className="flex-1 justify-end bg-black/50">
+          <View className="rounded-t-3xl bg-white p-5">
+            <View className="mb-4 flex-row gap-3">
+              <FptButton
+                title="Lưu phòng"
+                loading={saving}
+                className="flex-1"
+                onPress={() => void createRoom()}
+              />
+              <FptButton
+                title="Đóng"
+                variant="ghost"
+                disabled={saving}
+                className="flex-1"
+                onPress={() => setShowRoomForm(false)}
+              />
+            </View>
+            <Text className="mb-4 text-xl font-bold text-slate-900">
+              Thêm phòng học mới
+            </Text>
+            <FptInput
+              label="Tên phòng học *"
+              value={newRoomName}
+              onChangeText={setNewRoomName}
+              placeholder="Ví dụ: A105, B202, C301"
+              editable={!saving}
+            />
+            {editorError ? (
+              <FptErrorBanner
+                message={editorError}
+                onRetry={() => void createRoom()}
               />
             ) : null}
           </View>
