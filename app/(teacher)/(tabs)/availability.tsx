@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { FptButton, FptEmptyState, FptInput, FptLoading } from '@/components/common';
+import { FptButton, FptEmptyState, FptInput, FptLoading, FptTimePicker } from '@/components/common';
 import { RoleScreen, RoleSection, RoleTile } from '@/components/common/RoleScreen';
 import FptErrorBanner from '@/components/common/FptErrorBanner';
 import { createOwnSchedule, deleteOwnSchedule, fetchOwnSchedules, OwnSchedule, ScheduleInput, scheduleDays, scheduleValidation, updateOwnSchedule } from '@/api/staff';
@@ -61,8 +61,8 @@ export default function TeacherAvailabilityScreen() {
             <View className="rounded-2xl border border-slate-200 bg-white p-4">
                 <Text className="mb-2 text-sm font-semibold text-slate-700">Ngày trong tuần</Text>
                 <View className="mb-4 flex-row flex-wrap gap-2">{scheduleDays.map(([value, label]) => <TouchableOpacity key={value} disabled={saving} accessibilityRole="button" accessibilityState={{ selected: form.day_of_week === value }} onPress={() => setForm({ ...form, day_of_week: value })} className={`min-h-[44px] justify-center rounded-xl px-3 ${form.day_of_week === value ? 'bg-fpt-blue' : 'bg-slate-100'}`}><Text className={form.day_of_week === value ? 'text-white' : 'text-slate-600'}>{label}</Text></TouchableOpacity>)}</View>
-                <FptInput label="Giờ bắt đầu (HH:mm)" placeholder="08:00" value={form.start_time} editable={!saving} onChangeText={value => setForm({ ...form, start_time: value })} maxLength={5} />
-                <FptInput label="Giờ kết thúc (HH:mm)" placeholder="10:00" value={form.end_time} editable={!saving} onChangeText={value => setForm({ ...form, end_time: value })} maxLength={5} />
+                <FptTimePicker label="Giờ bắt đầu" value={form.start_time} disabled={saving} onChange={value => setForm({ ...form, start_time: value })} />
+                <FptTimePicker label="Giờ kết thúc" value={form.end_time} disabled={saving} onChange={value => setForm({ ...form, end_time: value })} />
                 <View className="mb-4 flex-row gap-2">{(['available', 'busy'] as const).map(status => <FptButton key={status} title={status === 'available' ? 'Rảnh' : 'Bận'} size="sm" disabled={saving} variant={form.status === status ? 'secondary' : 'ghost'} onPress={() => setForm({ ...form, status })} />)}</View>
                 <FptInput label="Ghi chú" value={form.note} editable={!saving} onChangeText={note => setForm({ ...form, note })} multiline />
                 {formError ? <Text accessibilityRole="alert" className="mb-3 text-sm text-red-600">{formError}</Text> : null}

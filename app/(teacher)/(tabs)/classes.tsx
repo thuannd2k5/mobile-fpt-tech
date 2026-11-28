@@ -153,7 +153,7 @@ export default function TeacherClassesScreen() {
                                     <View className="flex-row items-center">
                                         <Ionicons name="calendar-outline" size={14} color="#718096" />
                                         <Text className="ml-1.5 text-xs text-gray-600">
-                                            Thời gian: {item.start_date || 'N/A'} ~ {item.end_date || 'N/A'}
+                                            Lịch: {formatWeekdaysLabel(item.days_of_week)} · {formatDateVi(item.start_date) || 'N/A'} ~ {formatDateVi(item.end_date) || 'N/A'}
                                         </Text>
                                     </View>
                                 </View>

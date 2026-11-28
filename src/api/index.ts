@@ -18,6 +18,7 @@ import {
     IPortalPayment,
     IPermission,
     IRole,
+    IRoom,
     IUser,
 } from '@/types/backend';
 import { getUserId } from '@/utils/storage';
@@ -132,6 +133,33 @@ export const callFetchEnrollments = (query = '') => list<IEnrollment>('enrollmen
 export const callFetchInvoices = (query = '') => list<IInvoice>('invoices', query);
 export const callFetchPayments = (query = '') => list<IPayment>('payments', query);
 export const callFetchLeads = (query = '') => list<ILead>('leads', query);
+export const callFetchRooms = (query = '') => list<IRoom>('rooms', query);
+export const callFetchAvailableRooms = (
+    startTime?: string,
+    endTime?: string,
+    excludeClassId?: string,
+    daysOfWeek?: string[],
+    startDate?: string,
+    endDate?: string,
+) => {
+    const params = new URLSearchParams();
+    if (startTime?.trim()) params.set('start_time', startTime.trim());
+    if (endTime?.trim()) params.set('end_time', endTime.trim());
+    if (excludeClassId?.trim()) params.set('excludeClassId', excludeClassId.trim());
+    if (daysOfWeek?.length) params.set('days_of_week', daysOfWeek.join(','));
+    if (startDate?.trim()) params.set('start_date', startDate.trim());
+    if (endDate?.trim()) params.set('end_date', endDate.trim());
+    const qs = params.toString();
+    return axios.get<any, IBackendRes<IRoom[]>>(
+        qs ? `/rooms/available?${qs}` : '/rooms/available',
+    );
+};
+export const callCreateRoom = (value: { name: string; isAvailable?: boolean }) =>
+    create<IRoom>('rooms', value);
+export const callUpdateRoom = (id: string, value: { name?: string; isAvailable?: boolean }) =>
+    update<IRoom>('rooms', id, value);
+export const callDeleteRoom = (id: string) =>
+    axios.delete<any, IBackendRes<any>>('/rooms/' + id);
 
 // --- LEADS APIS (CONSULTANT) ---
 export const callCreateLead = (value: {

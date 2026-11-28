@@ -62,6 +62,7 @@ export interface IClassroom {
   max_student?: string | number;
   start_date?: string;
   end_date?: string;
+  days_of_week?: string[];
   start_time?: string;
   end_time?: string;
   status?: "OPEN" | "FULL" | "COMPLETED" | "CANCELLED" | string;
@@ -232,6 +233,27 @@ export interface IRole {
   createdBy?: string;
   isDeleted?: boolean;
   deletedAt?: boolean | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface IRoomSlot {
+  _id: string;
+  class_name: string;
+  start_time: string;
+  end_time: string;
+  days_of_week?: string[];
+  start_date?: string;
+  end_date?: string;
+}
+
+export interface IRoom {
+  _id?: string;
+  name: string;
+  isAvailable: boolean;
+  isFreeInSlot?: boolean;
+  busySlots?: IRoomSlot[];
+  conflicts?: IRoomSlot[];
   createdAt?: string;
   updatedAt?: string;
 }
