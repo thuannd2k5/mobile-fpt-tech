@@ -18,6 +18,10 @@ import {
   FptButton,
 } from "@/components/common";
 import FptErrorBanner from "@/components/common/FptErrorBanner";
+import {
+  getEnrollmentIdFromInvoice,
+  isEnrollmentScheduleVisible,
+} from "@/utils/enrollments";
 export default function StudentHome() {
   const router = useRouter();
   const { user } = useAppSelector((s) => s.account);
@@ -33,8 +37,8 @@ export default function StudentHome() {
         callFetchMyEnrollments(),
         callFetchMyInvoices(),
       ]);
-      if (a.status === "fulfilled") setEnrollments(a.value.data || []);
-      if (b.status === "fulfilled") setInvoices(b.value.data || []);
+      setEnrollments(a.status === "fulfilled" ? a.value.data || [] : []);
+      setInvoices(b.status === "fulfilled" ? b.value.data || [] : []);
       if (a.status === "rejected" || b.status === "rejected")
         setError("Chưa tải được đầy đủ lớp học và học phí. Vui lòng thử lại.");
     } finally {
@@ -44,10 +48,14 @@ export default function StudentHome() {
   useEffect(() => {
     void load();
   }, [load]);
+  const paidEnrollmentIds = new Set(
+    invoices
+      .filter((invoice) => invoice.status?.toUpperCase() === "PAID")
+      .map((invoice) => getEnrollmentIdFromInvoice(invoice.enrollment_id))
+      .filter((id): id is string => !!id),
+  );
   const active = enrollments.filter((e) =>
-    ["STUDYING", "WAITING_PAYMENT", "WAITING_CONFIRMATION", "PARTIAL"].includes(
-      e.status || "",
-    ),
+    isEnrollmentScheduleVisible(e.status, e._id, paidEnrollmentIds),
   );
   return (
     <RoleScreen
@@ -69,7 +77,7 @@ export default function StudentHome() {
       <View className="flex-row">
         <RoleStat
           label="Lớp đang học"
-          value={enrollments.filter((e) => e.status === "STUDYING").length}
+          value={active.length}
         />
         <RoleStat
           label="Học phí chưa hoàn tất"
@@ -84,10 +92,10 @@ export default function StudentHome() {
         />
       </View>
       <RoleSection
-        title="Lớp học của tôi"
+        title="Lịch học"
         action={
           <FptButton
-            title="Tất cả"
+            title="Xem lịch"
             size="sm"
             variant="ghost"
             onPress={() => router.push("/(student)/(tabs)/schedule")}
@@ -117,13 +125,13 @@ export default function StudentHome() {
         ))}
         {!active.length && !busy && !error ? (
           <FptEmptyState
-            title="Bạn chưa có lớp đang học"
-            description="Khám phá khóa học để bắt đầu lộ trình của mình."
+            title="Chưa có lịch học"
+            description="Thời khóa biểu sẽ hiển thị sau khi học phí được thanh toán đầy đủ."
           />
         ) : null}
       </RoleSection>
       <FptButton
-        title="Khám phá khóa học"
+        title="Đăng ký khóa học"
         onPress={() => router.push("/(student)/(tabs)/courses")}
       />
       <View className="mt-4">

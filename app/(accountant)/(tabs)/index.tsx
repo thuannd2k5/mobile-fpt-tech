@@ -21,6 +21,7 @@ import {
     invoiceOutstanding,
     money,
 } from '@/api/accountant';
+import { invoiceDueLabel, invoiceIsOverdue } from '@/utils/invoices';
 
 export default function FinanceScreen() {
     const router = useRouter();
@@ -59,8 +60,10 @@ export default function FinanceScreen() {
         : '0%';
     const debtors = invoices
         .filter((invoice) => invoiceOutstanding(invoice) > 0 && invoice.status?.toUpperCase() !== 'CANCELLED')
-        .sort((left, right) => invoiceOutstanding(right) - invoiceOutstanding(left))
+        .sort((left, right) => Number(invoiceIsOverdue(right)) - Number(invoiceIsOverdue(left)) || invoiceOutstanding(right) - invoiceOutstanding(left))
         .slice(0, 5);
+    const overdueInvoices = invoices.filter((invoice) => invoiceIsOverdue(invoice));
+    const overdueAmount = overdueInvoices.reduce((total, invoice) => total + invoiceOutstanding(invoice), 0);
     return <RoleScreen title="Điều hành tài chính" subtitle="Kiểm soát hóa đơn và chứng từ thu học phí" eyebrow="Kế toán" refreshing={loading} onRefresh={() => void refresh()}>
         <RoleHero eyebrow="Financial operations" title="Tổng quan kế toán" description="Theo dõi tiền đã thu, công nợ còn lại và các yêu cầu đang chờ duyệt." />
         {error ? <FptErrorBanner message={error} onRetry={() => void refresh()} /> : loading ? <ActivityIndicator color="#F26522" /> : <>
@@ -72,6 +75,7 @@ export default function FinanceScreen() {
                 <RoleTile title={money(totals.settled)} subtitle="Tiền đã được kế toán xác nhận" icon="cash-outline" />
                 <RoleTile title={money(totals.outstanding)} subtitle={`${totals.unpaidCount} hóa đơn còn công nợ`} icon="time-outline" />
                 <RoleTile title={collectionRate} subtitle={`${totals.partialCount} hóa đơn đã nộp một phần`} icon="pie-chart-outline" />
+                <RoleTile title={`${overdueInvoices.length} hóa đơn quá hạn`} subtitle={`${money(overdueAmount)} công nợ quá hạn`} icon="alert-circle-outline" onPress={() => router.push('/(accountant)/(tabs)/invoices')} />
             </RoleSection> : null}
             {pendingPayments > 0 && readPayments ? <FptButton title={`Duyệt ${pendingPayments} yêu cầu thanh toán`} className="mb-5" onPress={() => router.push('/(accountant)/(tabs)/payments')} /> : null}
             {readInvoices ? <RoleSection title="Học viên còn công nợ">
@@ -80,7 +84,7 @@ export default function FinanceScreen() {
                     return <RoleTile
                         key={invoice._id}
                         title={money(invoiceOutstanding(invoice))}
-                        subtitle={`${enrollment ? enrollmentLabel(enrollment) : `HĐ ${invoice._id?.slice(-8)}`} • ${invoice.status === 'PARTIAL' ? 'Đã nộp một phần' : 'Chưa hoàn tất'}`}
+                        subtitle={`${enrollment ? enrollmentLabel(enrollment) : `HĐ ${invoice._id?.slice(-8)}`} • ${invoiceDueLabel(invoice)}`}
                         icon="person-outline"
                         onPress={() => router.push('/(accountant)/(tabs)/invoices')}
                     />;

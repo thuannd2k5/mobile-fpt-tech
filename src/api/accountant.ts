@@ -7,7 +7,7 @@ export type AccountantEnrollment = Omit<IEnrollment, 'student_id' | 'class_id'> 
 };
 export type AccountantInvoice = Omit<IInvoice, 'enrollment_id'> & { enrollment_id: string | AccountantEnrollment };
 export type AccountantPayment = Omit<IPayment, 'invoice_id'> & { invoice_id: string | AccountantInvoice };
-export type InvoicePayload = { enrollment_id: string; amount: number; discount_amount: number; final_amount: number; status: string };
+export type InvoicePayload = { enrollment_id: string; amount: number; discount_amount: number; final_amount: number; status: string; due_date: string };
 export type PaymentPayload = { invoice_id: string; amount: number; payment_method: string; payment_date: string };
 export type PaymentReviewPayload = { status: 'APPROVED' | 'REJECTED'; approved_amount?: number };
 
@@ -83,7 +83,27 @@ export function invoiceEnrollment(invoice: AccountantInvoice, enrollments: Accou
     return enrollments.find((item) => item._id === refId(invoice.enrollment_id)) ||
         (typeof invoice.enrollment_id === 'object' ? invoice.enrollment_id : undefined);
 }
-export const statusLabel = (status?: string) => ({ UNPAID: 'Chưa thanh toán', PAID: 'Đã thanh toán', CANCELLED: 'Đã hủy', PENDING: 'Chờ thanh toán', WAITING_PAYMENT: 'Chờ thanh toán', WAITING_CONFIRMATION: 'Đang chờ duyệt', PARTIAL: 'Đã nộp một phần', APPROVED: 'Đã duyệt', REJECTED: 'Bị từ chối', UNKNOWN: 'Chưa đối soát' }[status || ''] || status || 'Chưa cập nhật');
+export function invoiceStudentName(invoice: AccountantInvoice, enrollments: AccountantEnrollment[]): string {
+    const enrollment = invoiceEnrollment(invoice, enrollments);
+    const student = typeof enrollment?.student_id === 'object' && enrollment.student_id
+        ? enrollment.student_id
+        : undefined;
+    return student?.name || student?.email || '';
+}
+export function searchInvoicesByStudentName(
+    invoices: AccountantInvoice[],
+    query: string,
+    enrollments: AccountantEnrollment[],
+): AccountantInvoice[] {
+    const searchTerm = query.trim().toLocaleLowerCase();
+    if (!searchTerm) return [];
+    return invoices.filter((invoice) =>
+        `${invoiceStudentName(invoice, enrollments)} ${invoice._id || ''}`
+            .toLocaleLowerCase()
+            .includes(searchTerm),
+    );
+}
+export const statusLabel = (status?: string) => ({ UNPAID: 'Chưa thanh toán', PAID: 'Đã thanh toán', CANCELLED: 'Đã hủy', PENDING: 'Chờ thanh toán', WAITING_PAYMENT: 'Chờ thanh toán', WAITING_CONFIRMATION: 'Đang chờ duyệt', PARTIAL: 'Đã nộp một phần', OVERDUE: 'Quá hạn', APPROVED: 'Đã duyệt', REJECTED: 'Bị từ chối', UNKNOWN: 'Chưa đối soát' }[status || ''] || status || 'Chưa cập nhật');
 export const methodLabel = (method?: string) => ({ BANK_TRANSFER: 'Chuyển khoản ngân hàng', CASH: 'Tiền mặt', CARD: 'Thẻ', VNPAY: 'VNPay' }[method || ''] || method || 'Chưa cập nhật');
 
 export function accountantPaymentStatus(payment: AccountantPayment, invoice?: AccountantInvoice) {

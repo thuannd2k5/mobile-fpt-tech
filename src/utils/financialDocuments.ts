@@ -14,6 +14,7 @@ export interface FinancialDocumentDetails {
   status?: string;
   paymentMethod?: string;
   date?: string;
+  dueDate?: string;
 }
 
 const escapeHtml = (value: string | number | undefined) =>
@@ -40,6 +41,7 @@ export const financialDocumentHtml = (document: FinancialDocumentDetails) => {
     ["Trạng thái", document.status],
     ["Phương thức", document.paymentMethod],
     ["Ngày lập / ghi nhận", document.date],
+    ["Hạn nộp", document.dueDate],
   ];
   const visibleRows = rows.filter(
     ([, value]) => value !== undefined && value !== "",
