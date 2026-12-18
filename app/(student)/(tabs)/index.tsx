@@ -131,6 +131,8 @@ export default function StudentHome() {
         title="Đăng ký khóa học"
         onPress={() => router.push("/(student)/(tabs)/courses")}
       />
+      <FptButton title="Yêu cầu tư vấn của tôi" variant="ghost" className="mt-2"
+        onPress={() => router.push("/(common)/consultations")} />
     </RoleScreen>
   );
 }

@@ -12,12 +12,14 @@ import {
     accountingError,
     fetchAccountantInvoices,
     fetchAccountantPayments,
+    fetchAccountantRefunds,
     financeSummary,
     invoicePaid,
     methodLabel,
     money,
     monthlyRevenue,
     paymentAmount,
+    Refund,
 } from '@/api/accountant';
 
 const monthLabels = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12'];
@@ -29,6 +31,7 @@ export default function AccountingRevenueScreen() {
     const readPayments = canUse(permissions, 'GET', '/api/v1/payments');
     const [invoices, setInvoices] = useState<AccountantInvoice[]>([]);
     const [payments, setPayments] = useState<AccountantPayment[]>([]);
+    const [refunds, setRefunds] = useState<Refund[]>([]);
     const [year, setYear] = useState(new Date().getFullYear());
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -36,12 +39,14 @@ export default function AccountingRevenueScreen() {
         setLoading(true);
         setError('');
         try {
-            const [invoiceRows, paymentRows] = await Promise.all([
+            const [invoiceRows, paymentRows, refundRows] = await Promise.all([
                 readInvoices ? fetchAccountantInvoices() : Promise.resolve([]),
                 readPayments ? fetchAccountantPayments() : Promise.resolve([]),
+                readPayments ? fetchAccountantRefunds() : Promise.resolve([]),
             ]);
             setInvoices(invoiceRows);
             setPayments(paymentRows);
+            setRefunds(refundRows);
         } catch (reason) {
             setError(accountingError(reason));
         } finally {
@@ -50,9 +55,10 @@ export default function AccountingRevenueScreen() {
     }, [readInvoices, readPayments]);
     useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
-    const monthly = useMemo(() => monthlyRevenue(payments, year), [payments, year]);
+    const monthly = useMemo(() => monthlyRevenue(payments, year, refunds), [payments, refunds, year]);
     const yearlyRevenue = monthly.reduce((total, amount) => total + amount, 0);
-    const maxMonthly = Math.max(...monthly, 1);
+    const maxMonthly = Math.max(...monthly.map(Math.abs), 1);
+    const refundedThisYear = refunds.filter((refund) => new Date(refund.createdAt || '').getFullYear() === year);
     const paidTransactions = payments.filter((payment) => {
         const invoice = typeof payment.invoice_id === 'object' ? payment.invoice_id : undefined;
         return accountantPaymentStatus(payment, invoice) === 'APPROVED' &&
@@ -65,7 +71,7 @@ export default function AccountingRevenueScreen() {
             .reduce((sum, payment) => {
                 const invoice = typeof payment.invoice_id === 'object' ? payment.invoice_id : undefined;
                 return sum + (paymentAmount(payment) || (invoice ? invoicePaid(invoice) : 0));
-            }, 0),
+            }, 0) - refundedThisYear.filter((refund) => refund.method === method).reduce((sum, refund) => sum + refund.amount, 0),
     }));
     const totals = financeSummary(invoices);
 
@@ -78,9 +84,9 @@ export default function AccountingRevenueScreen() {
             onRefresh={() => void refresh()}
         >
             <RoleHero
-                eyebrow="Revenue report"
+                eyebrow="Thực thu sau hoàn tiền"
                 title={money(yearlyRevenue)}
-                description={`Doanh thu thực thu trong năm ${year}. Các yêu cầu đang chờ duyệt chưa được tính vào doanh thu.`}
+                description={`Năm ${year} · Đã hoàn ${money(refundedThisYear.reduce((sum, refund) => sum + refund.amount, 0))}`}
             />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4">
                 {Array.from({ length: 5 }, (_, index) => new Date().getFullYear() - index).map((item) => (
@@ -110,8 +116,9 @@ export default function AccountingRevenueScreen() {
                             {monthly.map((amount, index) => (
                                 <View key={monthLabels[index]} className="mx-0.5 flex-1 items-center justify-end">
                                     <View
-                                        className="w-full rounded-t-md bg-teal-600"
-                                        style={{ height: amount > 0 ? Math.max((amount / maxMonthly) * 112, 6) : 2 }}
+                                        accessibilityLabel={`${monthLabels[index]} · ${money(amount)}`}
+                                        className={`w-full rounded-t-md ${amount < 0 ? 'bg-rose-600' : 'bg-teal-600'}`}
+                                        style={{ height: amount ? Math.max((Math.abs(amount) / maxMonthly) * 112, 6) : 2 }}
                                     />
                                     <Text className="mt-2 text-[10px] text-slate-500">{monthLabels[index]}</Text>
                                 </View>

@@ -21,6 +21,7 @@ import {
     IRole,
     IRoom,
     IUser,
+    IUserSummary,
 } from '@/types/backend';
 
 const list = <T>(resource: string, query = '') =>
@@ -48,7 +49,8 @@ export const callRegister = (
     password: string,
     age: number,
     gender: string,
-    address: string
+    address: string,
+    teacher?: { subject: string; experience_years: number },
 ) =>
     axios.post<any, IBackendRes<IUser>>('/auth/register', {
         name,
@@ -57,6 +59,7 @@ export const callRegister = (
         age,
         gender,
         address,
+        ...teacher,
     });
 
 export const callFetchAccount = () =>
@@ -169,6 +172,18 @@ export const callCreateLead = (value: {
 }) => axios.post<any, IBackendRes<ILead>>('/leads', value);
 export const callFetchLeadsForConsultants = () =>
     axios.get<any, IBackendRes<ILead[]>>('/leads/consultant-inbox');
+
+type LeadInput = Pick<ILead, 'full_name' | 'phone' | 'email' | 'course_name' | 'note'>;
+export const callCreateMyLead = (value: LeadInput) =>
+    axios.post<unknown, IBackendRes<ILead>>('/leads/mine', value).then(responseData);
+export const callFetchMyLeads = () =>
+    axios.get<unknown, IBackendRes<ILead[]>>('/leads/mine').then(responseData);
+export const callCreateStaffLead = (value: LeadInput) =>
+    axios.post<unknown, IBackendRes<ILead>>('/leads/staff', value).then(responseData);
+export const callClaimLead = (id: string) =>
+    axios.post<unknown, IBackendRes<ILead>>(`/leads/${id}/claim`).then(responseData);
+export const callEnrollLead = (id: string, classId: string) =>
+    axios.post<unknown, IBackendRes<{ enrollment_id: string }>>(`/leads/${id}/enroll`, { class_id: classId }).then(responseData);
 export const callUpdateLead = (id: string, value: Partial<ILead>) =>
     // Backend identifies the lead from `_id` in the body, not the URL parameter.
     update<ILead>('leads', id, { ...value, _id: id });
@@ -176,6 +191,10 @@ export const callUpdateLead = (id: string, value: Partial<ILead>) =>
 // --- CONVERSATIONS & MESSAGES APIS ---
 export const callFetchMyConversations = () =>
     axios.get<any, IBackendRes<IConversation[]>>('/conversations/my-conversations');
+export const callFetchContacts = (page = 1) =>
+    list<IUserSummary & { _id: string; role?: { name: string } }>('users/contacts', `current=${page}&pageSize=25`).then(responseData);
+export const callOpenConversation = (participant_id: string) =>
+    create<IConversation>('conversations', { participant_id, type: 'DIRECT' }).then(responseData);
 export const callFetchMessage = (query = '') => list<IMessage>('messages', query);
 export const callCreateMessage = (value: { conversation_id: string; content: string }) =>
     create<IMessage>('messages', value);

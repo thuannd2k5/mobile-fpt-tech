@@ -225,6 +225,14 @@ export default function AccountingInvoicesScreen() {
                                 <RoleTile title="Hạn nộp" subtitle={accountingDate(invoiceDueDateIso(selected))} icon="time-outline" />
                             </RoleSection>
                             <FptButton title="In hóa đơn" variant="outline" className="mb-3" onPress={() => void printInvoice()} />
+                            {selected._id && invoicePaid(selected) > 0 && ['PAID', 'PARTIAL'].includes(selected.status?.toUpperCase() || '') &&
+                              allowed('PATCH', '/api/v1/payments/:id') ? <FptButton
+                                title="Ghi nhận hoàn tiền" variant="outline" className="mb-3"
+                                onPress={() => {
+                                    const invoiceId = selected._id;
+                                    close();
+                                    router.push({ pathname: '/(accountant)/refunds', params: { invoiceId } });
+                                }} /> : null}
                             {reminderRecipient && invoiceOutstanding(selected) > 0 && ['UNPAID', 'PENDING', 'WAITING_PAYMENT', 'PARTIAL', 'OVERDUE'].includes(currentStatus) &&
                                 allowed('POST', '/api/v1/notifications') ? (
                                     <FptButton title={sentReminder ? 'Đã gửi nhắc học phí' : 'Gửi nhắc học phí'} variant="outline"

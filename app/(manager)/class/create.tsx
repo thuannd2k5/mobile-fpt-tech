@@ -16,6 +16,7 @@ import FptErrorBanner from '@/components/common/FptErrorBanner';
 import { FptLoading } from '@/components/common/FptLoading';
 import { FptEmptyState } from '@/components/common/FptEmptyState';
 import { ManagerChoice } from '@/features/manager/ManagerChoice';
+import { useTeacherAvailability } from '@/features/manager/useTeacherAvailability';
 
 export default function ManagerCreateClass() {
     const router = useRouter();
@@ -39,6 +40,7 @@ export default function ManagerCreateClass() {
     const [daysOfWeek, setDaysOfWeek] = useState<string[]>(['Monday', 'Wednesday', 'Friday']);
     const [startDate, setStartDate] = useState(() => dayjs().format('YYYY-MM-DD'));
     const [endDate, setEndDate] = useState(() => dayjs().add(3, 'month').format('YYYY-MM-DD'));
+    const availability = useTeacherAvailability(teachers, allowed, daysOfWeek.join(','), start, end, startDate, endDate);
     const load = useCallback(async () => {
         if (!allowed) { setLoading(false); return; }
         setLoading(true); setError('');
@@ -82,6 +84,9 @@ export default function ManagerCreateClass() {
     const submit = async () => {
         if (!allowed || saving) return;
         setFormError('');
+        if (availability.blocked(teacherId)) {
+            setFormError('Giảng viên đã chọn bận hoặc trùng lịch. Hãy chọn giảng viên khác.'); return;
+        }
         if (!courses.some((course) => course._id === courseId) || !teachers.some((teacher) => teacher._id === teacherId) || !name.trim() || !room.trim()) {
             setFormError('Vui lòng chọn khóa học, giảng viên và điền tên lớp, phòng học.'); return;
         }
@@ -146,10 +151,12 @@ export default function ManagerCreateClass() {
                         onSelect={setRoom}
                     />
                     <FptInput label="Sĩ số tối đa *" value={capacity} onChangeText={setCapacity} editable={!saving} keyboardType="number-pad" placeholder="Nhập số học viên" />
-                    <ManagerChoice label="Giảng viên *" value={teacherId} disabled={saving} options={teachers.map((teacher) => ({ id: teacher._id, title: teacher.name, subtitle: [teacher.subject, teacher.email].filter(Boolean).join(' • ') }))} onSelect={setTeacherId} />
+                    {availability.error ? <FptErrorBanner message={availability.error} onRetry={availability.retry} /> : null}
+                    {availability.blocked(teacherId) ? <Text className="mb-2 text-sm text-red-700">Giảng viên đã chọn bận hoặc trùng lịch.</Text> : null}
+                    <ManagerChoice label="Giảng viên *" value={teacherId} disabled={saving || availability.loading} options={availability.options} onSelect={setTeacherId} />
                 </RoleSection>
                 {formError ? <Text accessibilityRole="alert" className="mb-4 text-sm leading-6 text-red-700">{formError}</Text> : null}
-                <FptButton title="Tạo lớp học" loading={saving} disabled={saving || !courses.length || !teachers.length || !freeRooms.length} onPress={() => void submit()} />
+                <FptButton title="Tạo lớp học" loading={saving} disabled={saving || availability.loading || !courses.length || !availability.options.length || !freeRooms.length} onPress={() => void submit()} />
             </>}
         </>}
     </RoleScreen>;

@@ -16,6 +16,7 @@ import { useAppSelector } from '@/redux/hooks';
 import { callFetchMessage, callCreateMessage } from '@/api';
 import { IMessage } from '@/types/backend';
 import { FptHeader, FptLoading } from '@/components/common';
+import FptErrorBanner from '@/components/common/FptErrorBanner';
 
 export default function ChatRoomScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
@@ -25,6 +26,8 @@ export default function ChatRoomScreen() {
     const [messages, setMessages] = useState<IMessage[]>([]);
     const [text, setText] = useState('');
     const [sending, setSending] = useState(false);
+    const [loadError, setLoadError] = useState('');
+    const [sendError, setSendError] = useState('');
 
     const flatListRef = useRef<FlatList>(null);
 
@@ -34,9 +37,10 @@ export default function ChatRoomScreen() {
             const res = await callFetchMessage(`conversation_id=${id}&pageSize=100&sort=-createdAt`);
             if (res && res.data && Array.isArray(res.data.result)) {
                 setMessages(res.data.result);
+                setLoadError('');
             }
         } catch {
-            // handle error
+            setLoadError('Không thể tải tin nhắn. Vui lòng thử lại.');
         } finally {
             setLoading(false);
         }
@@ -53,18 +57,8 @@ export default function ChatRoomScreen() {
         if (!text.trim() || !id || sending) return;
 
         const content = text.trim();
-        setText('');
+        setSendError('');
         setSending(true);
-
-        const optimisticMsg: IMessage = {
-            _id: Date.now().toString(),
-            conversation_id: id,
-            sender_id: { _id: user._id, name: user.name },
-            content,
-            createdAt: new Date().toISOString(),
-        };
-
-        setMessages((prev) => [optimisticMsg, ...prev]);
 
         try {
             const res = await callCreateMessage({
@@ -72,12 +66,11 @@ export default function ChatRoomScreen() {
                 content,
             });
 
-            if (res && res.data) {
-                // Re-fetch to synchronize real backend ID and timestamps
-                loadMessages();
-            }
+            if (!res.data) throw new Error('Không thể gửi tin nhắn.');
+            setText('');
+            void loadMessages();
         } catch {
-            // handle error
+            setSendError('Không thể gửi tin nhắn. Nội dung đã được giữ lại.');
         } finally {
             setSending(false);
         }
@@ -89,6 +82,8 @@ export default function ChatRoomScreen() {
             className="flex-1 bg-fpt-grayBg"
         >
             <FptHeader safeArea title="Phòng trao đổi" showBack />
+            {loadError ? <FptErrorBanner message={loadError} onRetry={loadMessages} /> : null}
+            {sendError ? <FptErrorBanner message={sendError} /> : null}
 
             {loading ? (
                 <FptLoading message="Đang tải tin nhắn..." />
@@ -161,6 +156,7 @@ export default function ChatRoomScreen() {
                     placeholder="Nhập nội dung tin nhắn..."
                     placeholderTextColor="#A0AEC0"
                     value={text}
+                    editable={!sending}
                     onChangeText={setText}
                     multiline
                     maxLength={500}

@@ -28,6 +28,7 @@ export default function TeachingWorkspace() {
 
     return <RoleScreen eyebrow="Giảng viên" title="Giảng dạy" refreshing={refreshing}
         onRefresh={section === 'classes' ? () => { setRefreshing(true); void load(); } : undefined}>
+        <RoleTile title="Tin nhắn" icon="chatbubbles-outline" onPress={() => router.push('/(common)/chat')} />
         <FptSegmentedControl value={section} onChange={setSection} options={[
             { value: 'schedule', label: 'Lịch dạy' }, { value: 'classes', label: 'Lớp phụ trách' },
         ]} />

@@ -10,6 +10,14 @@ export type AccountantPayment = Omit<IPayment, 'invoice_id'> & { invoice_id: str
 export type InvoicePayload = { enrollment_id: string; amount: number; discount_amount: number; final_amount: number; status: string; due_date: string };
 export type PaymentPayload = { invoice_id: string; amount: number; payment_method: string; payment_date: string };
 export type PaymentReviewPayload = { status: 'APPROVED' | 'REJECTED'; approved_amount?: number };
+export type RefundPayload = {
+    invoice_id: string;
+    amount: number;
+    reference: string;
+    reason: string;
+    method: 'CASH' | 'BANK_TRANSFER';
+};
+export type Refund = RefundPayload & { _id: string; createdAt?: string };
 
 const dataOf = <T>(response: IBackendRes<T>): T => {
     if (response.data === undefined || response.data === null || Number(response.statusCode) >= 400) {
@@ -37,6 +45,10 @@ async function allPages<T>(resource: string, populate: string): Promise<T[]> {
 
 export const fetchAccountantInvoices = () => allPages<AccountantInvoice>('invoices', 'enrollment_id');
 export const fetchAccountantPayments = () => allPages<AccountantPayment>('payments', 'invoice_id');
+export const fetchAccountantRefunds = () => allPages<Refund>('payments/refunds', '');
+export const fetchMyRefunds = () => allPages<Refund>('payments/refunds/me', '');
+export const recordRefund = async (payload: RefundPayload) =>
+    dataOf(await axios.post<unknown, IBackendRes<Refund>>('/payments/refunds', payload));
 export const fetchAccountantEnrollments = () => allPages<AccountantEnrollment>('enrollments', 'student_id,class_id');
 export const createAccountantInvoice = async (payload: InvoicePayload) => dataOf(await axios.post<unknown, IBackendRes<unknown>>('/invoices', payload));
 export const updateAccountantInvoice = async (id: string, payload: Partial<InvoicePayload>) => dataOf(await axios.patch<unknown, IBackendRes<unknown>>(`/invoices/${id}`, { ...payload, _id: id }));
@@ -131,7 +143,7 @@ export function financeSummary(invoices: Pick<IInvoice, 'amount' | 'final_amount
     }, { invoiced: 0, settled: 0, outstanding: 0, unpaidCount: 0, partialCount: 0, pendingCount: 0 });
 }
 
-export function monthlyRevenue(payments: AccountantPayment[], year: number) {
+export function monthlyRevenue(payments: AccountantPayment[], year: number, refunds: Refund[] = []) {
     const monthly = Array.from({ length: 12 }, () => 0);
     for (const payment of payments) {
         const date = new Date(payment.payment_date || payment.createdAt || '');
@@ -142,6 +154,10 @@ export function monthlyRevenue(payments: AccountantPayment[], year: number) {
         const amount = paymentAmount(payment) ||
             (status === undefined && invoice ? invoicePaid(invoice) : 0);
         if (amount > 0) monthly[date.getMonth()] += amount;
+    }
+    for (const refund of refunds) {
+        const date = new Date(refund.createdAt || '');
+        if (date.getFullYear() === year) monthly[date.getMonth()] -= refund.amount;
     }
     return monthly;
 }

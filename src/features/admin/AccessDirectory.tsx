@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import {
   callFetchAccount,
@@ -67,6 +67,8 @@ export default function AccessDirectory({ kind }: { kind: "users" | "roles" }) {
   const [name, setName] = useState("");
   const [profile, setProfile] = useState<UserDraft>(emptyUserDraft);
   const allowed = canUse(user.permissions, "GET", "/api/v1/" + kind);
+  const canCreate = canUse(user.permissions, "POST", "/api/v1/" + kind) &&
+    (kind === "roles" || canUse(user.permissions, "GET", "/api/v1/roles"));
   const editable = canUse(
     user.permissions,
     "PATCH",
@@ -82,21 +84,21 @@ export default function AccessDirectory({ kind }: { kind: "users" | "roles" }) {
     setError("");
     try {
       const list = await (kind === "users"
-        ? callFetchUsers("pageSize=1000&populate=role")
-        : callFetchRoles("pageSize=1000&populate=permissions"));
+        ? callFetchUsers("current=1&pageSize=1000&populate=role")
+        : callFetchRoles("current=1&pageSize=1000&populate=permissions"));
       setItems(list.data?.result || []);
       if (
         kind === "users" &&
         canUse(user.permissions, "GET", "/api/v1/roles")
       ) {
-        const r = await callFetchRoles("pageSize=1000");
+        const r = await callFetchRoles("current=1&pageSize=1000");
         setRoles(r.data?.result || []);
       }
       if (
         kind === "roles" &&
         canUse(user.permissions, "GET", "/api/v1/permissions")
       ) {
-        const r = await callFetchPermissions("pageSize=1000");
+        const r = await callFetchPermissions("current=1&pageSize=1000");
         setPermissions(r.data?.result || []);
       }
     } catch {
@@ -106,9 +108,9 @@ export default function AccessDirectory({ kind }: { kind: "users" | "roles" }) {
     }
   }, [allowed, kind, user.permissions]);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     void load();
-  }, [load]);
+  }, [load]));
 
   const open = (item: any) => {
     setEditing(item);
@@ -234,6 +236,8 @@ export default function AccessDirectory({ kind }: { kind: "users" | "roles" }) {
       />
       <View className="flex-1">
         <View className="px-5 pt-4">
+          {canCreate ? <FptButton title={kind === "users" ? "Tạo tài khoản" : "Tạo vai trò"} className="mb-3"
+            onPress={() => router.push({ pathname: "/admin/create-access", params: { kind } })} /> : null}
           <FptInput
             placeholder="Tìm theo tên hoặc email"
             value={query}

@@ -21,6 +21,7 @@ interface UserState {
     _id: string;
     email: string;
     name: string;
+    status?: string;
     phone?: string;
     age?: number;
     gender?: string;
@@ -80,6 +81,7 @@ export const accountSlice = createSlice({
                 _id: action.payload?._id || '',
                 email: action.payload?.email || '',
                 name: action.payload?.name || '',
+                status: action.payload?.status,
                 phone: action.payload?.phone || '',
                 age: action.payload?.age || 0,
                 gender: action.payload?.gender || '',
@@ -126,6 +128,7 @@ export const accountSlice = createSlice({
                         _id: action.payload.user._id || '',
                         email: action.payload.user.email || '',
                         name: action.payload.user.name || '',
+                        status: action.payload.user.status,
                         phone: action.payload.user.phone || '',
                         age: action.payload.user.age || 0,
                         gender: action.payload.user.gender || '',

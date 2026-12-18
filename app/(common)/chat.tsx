@@ -1,11 +1,11 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
     View,
     Text,
     FlatList,
     RefreshControl,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -13,7 +13,8 @@ import FptErrorBanner from '@/components/common/FptErrorBanner';
 import 'dayjs/locale/vi';
 import { callFetchMyConversations } from '@/api';
 import { IConversation } from '@/types/backend';
-import { FptHeader, FptCard, FptLoading, FptEmptyState } from '@/components/common';
+import { FptHeader, FptCard, FptLoading, FptEmptyState, FptButton } from '@/components/common';
+import { useAppSelector } from '@/redux/hooks';
 
 dayjs.extend(relativeTime);
 dayjs.locale('vi');
@@ -21,6 +22,7 @@ dayjs.locale('vi');
 
 export default function ConversationsScreen() {
     const router = useRouter();
+    const viewerId = useAppSelector((state) => state.account.user._id);
 
     const [loadError, setLoadError] = useState('');
     const [loading, setLoading] = useState(true);
@@ -42,9 +44,9 @@ export default function ConversationsScreen() {
         }
     }, []);
 
-    useEffect(() => {
-        fetchConversations();
-    }, [fetchConversations]);
+    useFocusEffect(useCallback(() => {
+        void fetchConversations();
+    }, [fetchConversations]));
 
     const onRefresh = () => {
         setRefreshing(true);
@@ -53,7 +55,9 @@ export default function ConversationsScreen() {
 
     return (
         <View className="flex-1 bg-fpt-grayBg">
-            <FptHeader safeArea title="Hộp thư Tin nhắn" showBack />
+            <FptHeader safeArea title="Tin nhắn" showBack rightAction={
+                <FptButton title="Soạn tin" size="sm" onPress={() => router.push('/(common)/new-chat')} />
+            } />
             {loadError ? <FptErrorBanner message={loadError} onRetry={onRefresh} /> : null}
 
             {loading && !refreshing ? (
@@ -79,8 +83,10 @@ export default function ConversationsScreen() {
                         />
                     }
                     renderItem={({ item }) => {
-                        const title = item.title || 'Hộp thoại trao đổi';
-                        const lastMsg = item.lastMessage || 'Bắt đầu cuộc trò chuyện...';
+                        const members = [...(item.participants || []), item.participant_id];
+                        const peer = members.find((member) => typeof member === 'object' && member?._id && member._id !== viewerId);
+                        const title = (item.type !== 'GROUP' && typeof peer === 'object' && peer?.name) || item.title || 'Hộp thoại trao đổi';
+                        const lastMsg = item.last_message || item.lastMessage || 'Bắt đầu cuộc trò chuyện';
                         const time = item.updatedAt ? dayjs(item.updatedAt).fromNow() : '';
 
                         return (

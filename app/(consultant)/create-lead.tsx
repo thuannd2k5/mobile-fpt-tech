@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { callCreateLead } from '@/api';
-import { requireStaffResponse } from '@/api/staff';
+import { callCreateStaffLead } from '@/api';
 import { FptButton, FptInput } from '@/components/common';
 import { RoleScreen, RoleSection } from '@/components/common/RoleScreen';
 
@@ -24,12 +23,12 @@ export default function CreateConsultationScreen() {
         if (phone.replace(/\D/g, '').length < 8) { setError('Vui lòng nhập số điện thoại hợp lệ.'); return; }
         setSaving(true);
         try {
-            requireStaffResponse(await callCreateLead({ full_name: name.trim(), phone: phone.trim(), email: email.trim(), course_name: course.trim(), note: note.trim() || undefined }));
+            await callCreateStaffLead({ full_name: name.trim(), phone: phone.trim(), email: email.trim(), course_name: course.trim(), note: note.trim() || undefined });
             setCreated(true);
         } catch { setError('Không thể tạo yêu cầu tư vấn. Vui lòng thử lại.'); }
         finally { setSaving(false); }
     };
-    return <RoleScreen eyebrow="TƯ VẤN VIÊN" title={created ? 'Đã tiếp nhận yêu cầu' : 'Tạo yêu cầu tư vấn'} subtitle={created ? 'Yêu cầu mới đã được gửi đến hộp tư vấn chưa phân công.' : 'Ghi nhận thông tin liên hệ và nhu cầu học tập'}>
+    return <RoleScreen eyebrow="Tư vấn viên" title={created ? 'Đã tạo yêu cầu' : 'Tạo yêu cầu tư vấn'} subtitle={created ? 'Yêu cầu mới nằm trong hộp tư vấn của bạn.' : 'Ghi nhận thông tin liên hệ và nhu cầu học tập'}>
         {created ? <FptButton title="Về hộp tư vấn" onPress={() => router.back()} /> : <RoleSection title="Thông tin yêu cầu">
             <View className="rounded-2xl border border-slate-200 bg-white p-4">
                 <FptInput label="Họ và tên *" value={name} onChangeText={setName} editable={!saving} autoComplete="name" />

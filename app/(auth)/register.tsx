@@ -11,7 +11,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { callRegister } from '@/api';
-import { FptButton, FptInput, FptHeader } from '@/components/common';
+import { FptButton, FptInput, FptHeader, FptSegmentedControl } from '@/components/common';
 
 export default function RegisterScreen() {
     const router = useRouter();
@@ -22,6 +22,9 @@ export default function RegisterScreen() {
     const [age, setAge] = useState('');
     const [gender, setGender] = useState('MALE');
     const [address, setAddress] = useState('');
+    const [kind, setKind] = useState<'learner' | 'teacher'>('learner');
+    const [subject, setSubject] = useState('');
+    const [experience, setExperience] = useState('');
     const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
 
@@ -41,6 +44,10 @@ export default function RegisterScreen() {
             setErrorMessage('Định dạng email không hợp lệ.');
             return;
         }
+        if (kind === 'teacher' && (!subject.trim() || !/^\d+$/.test(experience.trim()) || Number(experience) > 80)) {
+            setErrorMessage('Nhập chuyên môn và số năm kinh nghiệm từ 0 đến 80.');
+            return;
+        }
 
         setErrorMessage('');
         setLoading(true);
@@ -53,13 +60,15 @@ export default function RegisterScreen() {
                 password,
                 parsedAge,
                 gender,
-                address.trim() || 'Hà Nội'
+                address.trim() || 'Hà Nội',
+                kind === 'teacher' ? { subject: subject.trim(), experience_years: Number(experience) } : undefined,
             );
 
             if (res && res.data) {
                 Alert.alert(
                     'Đăng ký thành công',
-                    'Tài khoản của bạn đã được tạo thành công! Hãy đăng nhập để bắt đầu học tập.',
+                    kind === 'teacher' ? 'Hồ sơ đã được gửi. Đăng nhập để xem trạng thái duyệt.'
+                        : 'Tài khoản đã được tạo. Hãy đăng nhập để bắt đầu học tập.',
                     [
                         {
                             text: 'Đăng nhập ngay',
@@ -86,18 +95,15 @@ export default function RegisterScreen() {
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             className="flex-1 bg-white"
         >
-            <FptHeader safeArea title="Tạo tài khoản học viên" showBack />
+            <FptHeader safeArea title="Đăng ký tài khoản" showBack />
             <ScrollView
                 contentContainerStyle={{ flexGrow: 1 }}
                 keyboardShouldPersistTaps="always"
                 className="px-6 py-6"
             >
-                    <Text className="text-xl font-bold text-gray-900 mb-1">
-                        Chào mừng bạn!
-                    </Text>
-                    <Text className="text-sm text-gray-500 mb-6">
-                        Đăng ký tài khoản để tham gia các khóa học tại FPT Education.
-                    </Text>
+                    <FptSegmentedControl value={kind} onChange={next => { if (!loading) { setKind(next); setErrorMessage(''); } }}
+                        options={[{ value: 'learner', label: 'Học viên' }, { value: 'teacher', label: 'Giảng viên' }]} />
+                    {kind === 'teacher' ? <Text className="mb-4 text-sm leading-6 text-slate-600">Quản lý đào tạo sẽ duyệt hồ sơ trước khi bạn được phân công lớp.</Text> : null}
 
                     {errorMessage ? (
                         <View className="mb-4 flex-row items-center rounded-xl bg-red-50 p-3.5 border border-red-200">
@@ -189,6 +195,10 @@ export default function RegisterScreen() {
                     />
 
                     <View className="mt-4 mb-8">
+                        {kind === 'teacher' ? <>
+                            <FptInput label="Chuyên môn *" value={subject} onChangeText={setSubject} maxLength={120} />
+                            <FptInput label="Số năm kinh nghiệm *" value={experience} onChangeText={setExperience} keyboardType="number-pad" maxLength={2} />
+                        </> : null}
                         <FptButton
                             title="Đăng ký tài khoản"
                             onPress={handleRegister}

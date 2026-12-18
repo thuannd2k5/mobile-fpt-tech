@@ -21,6 +21,7 @@ export interface IAccount {
     _id: string;
     email: string;
     name: string;
+    status?: string;
     phone?: string;
     age?: number;
     gender?: string;
@@ -157,6 +158,7 @@ export interface ILead {
   course_name?: string;
   consultant_id?: string | IUserSummary;
   status?: "NEW" | "CONTACTED" | "ENROLLED" | "CANCELLED" | string;
+  enrollment_id?: string;
   note?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -165,7 +167,10 @@ export interface ILead {
 export interface IConversation {
   _id?: string;
   participants?: (string | IUserSummary)[];
+  participant_id?: string | IUserSummary;
+  type?: string;
   lastMessage?: string;
+  last_message?: string;
   title?: string;
   createdAt?: string;
   updatedAt?: string;

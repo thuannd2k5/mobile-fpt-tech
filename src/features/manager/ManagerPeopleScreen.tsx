@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { Text, View } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import {
   fetchManagerPeople,
   ManagerPerson,
@@ -52,6 +52,7 @@ export default function ManagerPeopleScreen({
 }: {
   personRole: "STUDENT" | "TEACHER";
 }) {
+  const router = useRouter();
   const permissions = useAppSelector((state) => state.account.user.permissions);
   const title = personRole === "STUDENT" ? "Học viên" : "Giảng viên";
   const description =
@@ -212,6 +213,9 @@ export default function ManagerPeopleScreen({
       {error ? (
         <FptErrorBanner message={error} onRetry={() => void load()} />
       ) : null}
+      {!selected && personRole === "TEACHER" ? <FptButton
+        title="Hồ sơ chờ duyệt" variant="outline" className="mb-4"
+        onPress={() => router.push("/(manager)/teacher-applications")} /> : null}
       {selected ? (
         <>
           <FptButton

@@ -31,6 +31,7 @@ import ClassAcademicPanel from "@/features/academic/ClassAcademicPanel";
 import { ClassOverview } from "@/features/academic/ClassOverview";
 import { FptLoading } from "@/components/common/FptLoading";
 import { ManagerChoice } from "@/features/manager/ManagerChoice";
+import { useTeacherAvailability } from "@/features/manager/useTeacherAvailability";
 import { useAppSelector } from "@/redux/hooks";
 import { canUse } from "@/utils/permissions";
 import { confirmAction } from "@/utils/confirmAction";
@@ -100,6 +101,7 @@ export default function ManagerClasses() {
   const [courses, setCourses] = useState<ICourse[]>([]);
   const [teachers, setTeachers] = useState<ManagerPerson[]>([]);
   const [rooms, setRooms] = useState<IRoom[]>([]);
+  const availability = useTeacherAvailability(teachers, isEditing && canEdit, draft?.days_of_week.join(","), draft?.start_time, draft?.end_time, draft?.start_date, draft?.end_date, selected?._id);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -243,6 +245,10 @@ export default function ManagerClasses() {
 
   const save = async () => {
     if (!selected?._id || !draft || !canEdit || saving) return;
+    if (availability.blocked(draft.teacher_id) && ["OPEN", "FULL"].includes(draft.status)) {
+      setFormError("Giảng viên đã chọn bận hoặc trùng lịch. Hãy chọn giảng viên khác.");
+      return;
+    }
     const capacity = Number(draft.max_student);
     const time = /^([01]\d|2[0-3]):[0-5]\d$/;
     if (
@@ -429,17 +435,13 @@ export default function ManagerClasses() {
                       )
                     }
                   />
+                  {availability.error ? <FptErrorBanner message={availability.error} onRetry={availability.retry} /> : null}
+                  {availability.blocked(draft.teacher_id) ? <Text className="mb-2 text-sm text-red-700">Giảng viên đã chọn bận hoặc trùng lịch.</Text> : null}
                   <ManagerChoice
                     label="Giảng viên *"
                     value={draft.teacher_id}
-                    disabled={saving}
-                    options={teachers.map((teacher) => ({
-                      id: teacher._id,
-                      title: teacher.full_name || teacher.name,
-                      subtitle: [teacher.subject, teacher.email]
-                        .filter(Boolean)
-                        .join(" · "),
-                    }))}
+                    disabled={saving || availability.loading}
+                    options={availability.options}
                     onSelect={(teacher_id) =>
                       setDraft((current) =>
                         current ? { ...current, teacher_id } : current,
@@ -584,7 +586,7 @@ export default function ManagerClasses() {
               <FptButton
                 title="Lưu thay đổi"
                 loading={saving}
-                disabled={loadingOptions}
+                disabled={loadingOptions || availability.loading}
                 onPress={() => void save()}
               />
               <FptButton

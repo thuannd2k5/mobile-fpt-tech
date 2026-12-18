@@ -17,7 +17,7 @@ export const normalizeRole = (value: unknown = ''): string => {
         .toUpperCase();
 };
 export const canRegisterForCourse = (roleName?: string): boolean =>
-    ['STUDENT', 'NORMAL USER'].includes(normalizeRole(roleName));
+    ['STUDENT', 'HOC VIEN', 'NORMAL USER'].includes(normalizeRole(roleName));
 export const isBackofficeRole = (roleName?: string): boolean =>
     ['ADMIN', 'SUPER ADMIN', 'QUAN TRI', 'QUAN TRI VIEN'].includes(
         normalizeRole(roleName),
@@ -30,7 +30,7 @@ export const getPortalRole = (roleName?: string): PortalRole => {
         return 'CONSULTANT';
     if (['ACCOUNTANT', 'KETOAN', 'KE TOAN'].includes(role)) return 'ACCOUNTANT';
     if (role === 'NORMAL USER') return 'NORMAL_USER';
-    if (role === 'STUDENT') return 'STUDENT';
+    if (['STUDENT', 'HOC VIEN'].includes(role)) return 'STUDENT';
     return 'UNKNOWN';
 };
 export const getRoleLabel = (roleName?: string): string =>
@@ -45,7 +45,8 @@ export const getRoleLabel = (roleName?: string): string =>
               NORMAL_USER: 'Tài khoản mới',
               UNKNOWN: 'Chưa xác định vai trò',
           }[getPortalRole(roleName)];
-export const getDefaultRouteForRole = (roleName?: string): string => {
+export const getDefaultRouteForRole = (roleName?: string, status?: string): string => {
+    if (['PENDING', 'REJECTED'].includes(String(status || '').toUpperCase())) return '/teacher-application';
     if (isBackofficeRole(roleName)) return '/admin';
     return {
         STUDENT: '/(student)',

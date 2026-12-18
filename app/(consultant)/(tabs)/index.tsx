@@ -1,7 +1,8 @@
 import React, { useCallback, useState } from 'react';
 import { Linking, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { callFetchLeadsForConsultants, callUpdateLead } from '@/api';
+import { callClaimLead, callFetchLeadsForConsultants, callUpdateLead } from '@/api';
+import { workflowError } from '@/api/response';
 import { requireStaffResponse } from '@/api/staff';
 import { ILead } from '@/types/backend';
 import { useAppSelector } from '@/redux/hooks';
@@ -45,6 +46,7 @@ export default function ConsultantInboxScreen() {
         return matchesAssignment && (statusFilter === 'ALL' || item.status === statusFilter) && [item.full_name, item.name, item.email, item.phone, item.course_name].some(value => value?.toLowerCase().includes(search.trim().toLowerCase()));
     });
     const selected = leads.find(lead => lead._id === selectedId);
+    const ownsSelected = !!selected && ownerId(selected) === user._id;
     const open = (lead: ILead) => { setSelectedId(lead._id); setNewStatus(lead.status || 'NEW'); setNote(lead.note || ''); setDetailError(''); };
     const contact = async (kind: 'tel' | 'mailto', value?: string) => {
         if (!value) return;
@@ -53,7 +55,7 @@ export default function ConsultantInboxScreen() {
         catch { setDetailError('Không thể mở ứng dụng liên hệ trên thiết bị này.'); }
     };
     const save = async () => {
-        if (!canUpdate || !selected?._id) return;
+        if (!canUpdate || !ownsSelected || !selected?._id || saving) return;
         setSaving(true); setDetailError('');
         try {
             requireStaffResponse(await callUpdateLead(selected._id, { status: newStatus, note: note.trim() }));
@@ -61,6 +63,20 @@ export default function ConsultantInboxScreen() {
             setSelectedId(undefined);
         } catch { setDetailError('Không thể cập nhật yêu cầu. Vui lòng thử lại.'); }
         finally { setSaving(false); }
+    };
+    const claim = async () => {
+        if (!selected?._id || ownerId(selected) || saving) return;
+        setSaving(true);
+        setDetailError('');
+        try {
+            const updated = await callClaimLead(selected._id);
+            setLeads(previous => previous.map(lead => lead._id === updated._id ? updated : lead));
+            setAssignment('MINE');
+        } catch (reason) {
+            setDetailError(workflowError(reason, 'Không thể tiếp nhận yêu cầu.'));
+        } finally {
+            setSaving(false);
+        }
     };
     return <RoleScreen eyebrow="TƯ VẤN VIÊN" title="Hộp tư vấn" subtitle="Các yêu cầu cần bạn tiếp nhận" refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }}>
         <RoleHero eyebrow="ADMISSIONS DESK" title="Kết nối đúng nhu cầu." description="Đồng hành từ câu hỏi đầu tiên." />
@@ -78,9 +94,17 @@ export default function ConsultantInboxScreen() {
                 {selected.status ? <View className="mt-3 self-start"><FptBadge status={selected.status} /></View> : null}
                 <Text className="my-4 text-sm leading-6 text-slate-600">{selected.note || 'Chưa có ghi chú tư vấn.'}</Text>
                 <View className="mb-3 gap-2"><FptButton title="Gọi điện" variant="secondary" disabled={!selected.phone} onPress={() => { void contact('tel', selected.phone); }} /><FptButton title="Gửi email" variant="outline" disabled={!selected.email} onPress={() => { void contact('mailto', selected.email); }} /></View>
-                {canUpdate ? <View className="mt-3 border-t border-slate-100 pt-4">
+                {!ownerId(selected) && !['ENROLLED', 'CANCELLED'].includes(selected.status || '') ?
+                    <FptButton title="Nhận yêu cầu này" loading={saving} onPress={() => void claim()} /> : null}
+                {ownsSelected && !['ENROLLED', 'CANCELLED'].includes(selected.status || '') && selected._id ? (
+                    <FptButton title="Chọn lớp và ghi danh" className="mb-2" variant="secondary" disabled={saving} onPress={() => {
+                        setSelectedId(undefined);
+                        router.push({ pathname: '/(consultant)/enroll-lead/[id]', params: { id: selected._id!, name: selected.full_name || selected.name || '', course: selected.course_name || '' } });
+                    }} />
+                ) : null}
+                {canUpdate && ownsSelected && selected.status !== 'ENROLLED' ? <View className="mt-3 border-t border-slate-100 pt-4">
                     <Text className="mb-3 text-sm font-bold text-slate-800">Cập nhật kết quả tư vấn</Text>
-                    <View className="mb-4 flex-row flex-wrap gap-2">{statuses.filter(([value]) => value !== 'ALL').map(([value, label]) => <FptButton key={value} size="sm" title={label} variant={newStatus === value ? 'secondary' : 'ghost'} disabled={saving} onPress={() => setNewStatus(value)} />)}</View>
+                    <View className="mb-4 flex-row flex-wrap gap-2">{statuses.filter(([value]) => value !== 'ALL' && value !== 'ENROLLED').map(([value, label]) => <FptButton key={value} size="sm" title={label} variant={newStatus === value ? 'secondary' : 'ghost'} disabled={saving} onPress={() => setNewStatus(value)} />)}</View>
                     <FptInput label="Ghi chú" multiline value={note} editable={!saving} onChangeText={setNote} />
                     <FptButton title="Lưu cập nhật" loading={saving} onPress={() => { void save(); }} />
                 </View> : null}

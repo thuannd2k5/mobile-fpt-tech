@@ -40,7 +40,7 @@ function RootNavigator() {
 
     if (isLoading)
         return <FptLoading message="Đang kết nối không gian học tập..." />;
-    const destination = getDefaultRouteForRole(user.role?.name);
+    const destination = getDefaultRouteForRole(user.role?.name, user.status);
     const fallback = (isAuthenticated ? destination : '/(auth)/login') as never;
 
     return (
@@ -57,6 +57,12 @@ function RootNavigator() {
                 redirectTo={destination as never}
             >
                 <Stack.Screen name="(auth)" />
+            </Stack.Protected>
+            <Stack.Protected
+                guard={isAuthenticated && destination === '/teacher-application'}
+                redirectTo={fallback}
+            >
+                <Stack.Screen name="teacher-application" />
             </Stack.Protected>
             <Stack.Protected
                 guard={isAuthenticated && destination === '/(manager)'}
@@ -106,7 +112,7 @@ function RootNavigator() {
             >
                 <Stack.Screen name="admin" />
             </Stack.Protected>
-            <Stack.Protected guard={isAuthenticated} redirectTo="/(auth)/login">
+            <Stack.Protected guard={isAuthenticated && destination !== '/teacher-application'} redirectTo={fallback}>
                 <Stack.Screen name="(common)" />
             </Stack.Protected>
         </Stack>

@@ -42,7 +42,7 @@ export default function LoginScreen() {
                 await setAccessToken(access_token);
                 dispatch(setUserLoginInfo(user));
 
-                const nextRoute = getDefaultRouteForRole(user.role?.name);
+                const nextRoute = getDefaultRouteForRole(user.role?.name, user.status);
                 router.replace(nextRoute as any);
             } else {
                 setErrorMessage(res?.message || 'Đăng nhập không thành công.');

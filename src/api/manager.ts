@@ -88,6 +88,13 @@ export const fetchManagerPeople = async (roleName: 'STUDENT' | 'TEACHER') => {
 export const fetchPendingTeachers = (page = 1, pageSize = 20) =>
     fetchPage<ManagerTeacher>('/users/pending-teachers', page, {}, pageSize);
 
+export type TeacherAvailability = 'AVAILABLE' | 'BUSY' | 'BOOKED';
+
+export const fetchTeacherAvailability = async (query: string) =>
+    dataOf(await axios.get<unknown, IBackendRes<{ teacher_id: string; availability: TeacherAvailability }[]>>(
+        `/schedules/teacher-options?${query}`,
+    ));
+
 export const reviewManagerTeacher = async (
     id: string,
     decision: 'approve' | 'reject',

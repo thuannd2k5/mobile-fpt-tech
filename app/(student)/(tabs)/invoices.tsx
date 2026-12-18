@@ -35,6 +35,10 @@ import {
   callRequestPayment,
 } from "@/api";
 import { IPortalInvoice, IPortalPayment } from "@/types/backend";
+import { accountingDate, fetchMyRefunds, methodLabel, Refund, shortId } from "@/api/accountant";
+import { printFinancialDocument } from "@/utils/financialDocuments";
+import { RefundCard } from "@/features/finance/RefundCard";
+import { useAppSelector } from "@/redux/hooks";
 import {
   FptCard,
   FptBadge,
@@ -47,13 +51,17 @@ import {
 
 export default function StudentInvoicesScreen() {
   const insets = useSafeAreaInsets();
+  const user = useAppSelector((state) => state.account.user);
   const [loadError, setLoadError] = useState("");
-  const [tab, setTab] = useState<"INVOICES" | "PAYMENTS">("INVOICES");
+  const [tab, setTab] = useState<"INVOICES" | "PAYMENTS" | "REFUNDS">("INVOICES");
+  const [invoiceFilter, setInvoiceFilter] = useState<"ALL" | "DUE" | "PAID">("ALL");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const [invoices, setInvoices] = useState<IPortalInvoice[]>([]);
   const [payments, setPayments] = useState<IPortalPayment[]>([]);
+  const [refunds, setRefunds] = useState<Refund[]>([]);
+  const [printing, setPrinting] = useState('');
   const [selectedInvoice, setSelectedInvoice] = useState<IPortalInvoice | null>(
     null,
   );
@@ -69,13 +77,14 @@ export default function StudentInvoicesScreen() {
   const loadData = useCallback(async () => {
     setLoadError("");
     try {
-      const [invoicesRes, paymentsRes] = await Promise.allSettled([
+      const [invoicesRes, paymentsRes, refundsRes] = await Promise.allSettled([
         callFetchMyInvoices(),
         callFetchMyPayments(),
+        fetchMyRefunds(),
       ]);
 
       if (
-        [invoicesRes, paymentsRes].some(
+        [invoicesRes, paymentsRes, refundsRes].some(
           (result) => result.status === "rejected",
         )
       ) {
@@ -95,6 +104,7 @@ export default function StudentInvoicesScreen() {
       ) {
         setPayments(paymentsRes.value.data);
       }
+      if (refundsRes.status === "fulfilled") setRefunds(refundsRes.value);
     } catch {
       setLoadError("Không thể kết nối để tải học phí. Vui lòng thử lại.");
     } finally {
@@ -210,10 +220,14 @@ export default function StudentInvoicesScreen() {
     Alert.alert("Đã sao chép", `Đã sao chép ${label} vào bộ nhớ tạm.`);
   };
 
-  const unpaidInvoices = invoices.filter((item) =>
-    isInvoicePayable(item.status),
-  );
-  const filteredInvoices = unpaidInvoices.filter((item) => {
+  const unpaidInvoices = invoices.filter((item) => {
+    const status = item.status?.toUpperCase();
+    return (isInvoicePayable(status) || status === 'WAITING_CONFIRMATION') && invoiceOutstandingAmount(item) > 0;
+  });
+  const unpaidIds = new Set(unpaidInvoices.map((item) => item._id));
+  const filteredInvoices = invoices.filter((item) => {
+    if (invoiceFilter === "DUE" && !unpaidIds.has(item._id)) return false;
+    if (invoiceFilter === "PAID" && item.status?.toUpperCase() !== "PAID") return false;
     const courseName =
       item.enrollment_id?.class_id?.course_id?.name ||
       item.enrollment_id?.class_id?.class_name ||
@@ -229,14 +243,40 @@ export default function StudentInvoicesScreen() {
     0,
   );
 
+  async function printReceipt(payment: IPortalPayment, amount: number) {
+    if (!payment._id || printing || amount <= 0) return;
+    const classroom = payment.invoice_id?.enrollment_id?.class_id;
+    setPrinting(payment._id);
+    setLoadError('');
+    try {
+      await printFinancialDocument({
+        title: 'Phiếu thu học phí',
+        documentCode: shortId(payment._id),
+        invoiceCode: shortId(payment.invoice_id?._id),
+        studentName: user.name,
+        studentEmail: user.email,
+        courseName: classroom?.course_id?.name || 'Học phí',
+        className: classroom?.class_name || 'Chưa cập nhật',
+        amount,
+        finalAmount: amount,
+        status: 'Đã duyệt',
+        paymentMethod: methodLabel(payment.payment_method),
+        date: accountingDate(payment.payment_date || payment.createdAt),
+      });
+    } catch {
+      setLoadError('Không thể in phiếu thu. Vui lòng thử lại.');
+    } finally { setPrinting(''); }
+  }
+
   return (
     <SafeAreaView className="flex-1 bg-fpt-grayBg" edges={["top"]}>
       {/* Header */}
       <View className="w-full max-w-[700px] self-center px-4 pt-4">
         <Text accessibilityRole="header" className="mb-3 text-[28px] font-bold leading-9 text-slate-900">Học phí</Text>
         <FptSegmentedControl value={tab} onChange={setTab} options={[
-          { value: "INVOICES", label: `Hóa đơn (${unpaidInvoices.length})` },
+          { value: "INVOICES", label: `Hóa đơn (${invoices.length})` },
           { value: "PAYMENTS", label: `Lịch sử (${payments.length})` },
+          { value: "REFUNDS", label: "Hoàn tiền" },
         ]} />
         {tab === "INVOICES" ? (
           <>
@@ -251,6 +291,11 @@ export default function StudentInvoicesScreen() {
               onChangeText={setSearch}
               containerClassName="mb-0"
             />
+            <FptSegmentedControl value={invoiceFilter} onChange={setInvoiceFilter} options={[
+              { value: "ALL", label: "Tất cả" },
+              { value: "DUE", label: "Còn công nợ" },
+              { value: "PAID", label: "Đã thanh toán" },
+            ]} />
           </>
         ) : null}
       </View>
@@ -276,8 +321,7 @@ export default function StudentInvoicesScreen() {
           ListEmptyComponent={
             loadError ? undefined : (
               <FptEmptyState
-                title="Không còn học phí cần nộp"
-                description="Hóa đơn đã thanh toán đầy đủ không hiển thị ở đây; xem giao dịch trong Lịch sử thanh toán."
+                title="Không có hóa đơn phù hợp"
                 icon="receipt-outline"
               />
             )
@@ -375,7 +419,7 @@ export default function StudentInvoicesScreen() {
                   </View>
                 </View>
 
-                {isPending && (
+                {isPending && invoiceOutstandingAmount(item) > 0 && (
                   <View className="pt-2 border-t border-gray-100">
                     <FptButton
                       title="Thanh toán / gửi yêu cầu"
@@ -419,6 +463,15 @@ export default function StudentInvoicesScreen() {
               </FptCard>
             );
           }}
+        />
+      ) : tab === "REFUNDS" ? (
+        <FlatList
+          data={refunds}
+          keyExtractor={(item) => item._id}
+          contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          ListEmptyComponent={loadError ? undefined : <FptEmptyState title="Chưa có khoản hoàn tiền" icon="receipt-outline" />}
+          renderItem={({ item }) => <RefundCard refund={item} />}
         />
       ) : (
         /* Payments list */
@@ -502,6 +555,11 @@ export default function StudentInvoicesScreen() {
                       : "N/A"}
                   </Text>
                 </View>
+                {item.status?.toUpperCase() === "APPROVED" && paidAmount > 0 ? <FptButton
+                  className="mt-3" size="sm" title="In phiếu thu" variant="outline"
+                  loading={printing === item._id} disabled={!!printing}
+                  onPress={() => void printReceipt(item, paidAmount)}
+                /> : null}
               </FptCard>
             );
           }}
