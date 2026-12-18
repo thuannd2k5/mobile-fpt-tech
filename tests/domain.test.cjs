@@ -52,6 +52,38 @@ test("partial invoices remain payable for their outstanding balance", () => {
   );
 });
 
+test("invoice due dates default to seven days and overdue applies only to unpaid debt", () => {
+  const { invoiceDaysOverdue, invoiceDueDateIso, invoiceIsOverdue } = loadTs(
+    "src/utils/invoices.ts",
+  );
+  const today = new Date(2026, 0, 10, 12);
+  assert.equal(invoiceDueDateIso({}, today), "");
+  assert.equal(
+    invoiceDueDateIso({ createdAt: today.toISOString() }, today),
+    "2026-01-17",
+  );
+  assert.equal(
+    invoiceDueDateIso({ createdAt: "2026-01-01T10:00:00.000Z" }, today),
+    "2026-01-08",
+  );
+  const overdueInvoice = {
+    due_date: "2026-01-09",
+    amount: 100,
+    paid_amount: 40,
+    status: "PARTIAL",
+  };
+  assert.equal(invoiceIsOverdue(overdueInvoice, today), true);
+  assert.equal(invoiceDaysOverdue(overdueInvoice, today), 1);
+  assert.equal(
+    invoiceIsOverdue({ ...overdueInvoice, paid_amount: 100, status: "PAID" }, today),
+    false,
+  );
+  assert.equal(
+    invoiceIsOverdue({ ...overdueInvoice, status: "CANCELLED" }, today),
+    false,
+  );
+});
+
 test("student schedule requires a studying enrollment with a fully paid invoice", () => {
   const { getEnrollmentIdFromInvoice, isEnrollmentScheduleVisible } = loadTs(
     "src/utils/enrollments.ts",

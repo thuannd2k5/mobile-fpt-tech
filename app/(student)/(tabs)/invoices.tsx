@@ -21,6 +21,8 @@ import {
   invoiceOutstandingAmount,
   invoicePaidAmount,
   invoiceTotalAmount,
+  invoiceDueDateIso,
+  invoiceIsOverdue,
   isInvoicePayable,
 } from "@/utils/invoices";
 import { paymentBank } from "@/config/payment";
@@ -316,6 +318,7 @@ export default function StudentInvoicesScreen() {
           }
           renderItem={({ item }) => {
             const isPending = isInvoicePayable(item.status);
+            const dueDate = invoiceDueDateIso(item);
             const courseName =
               item.enrollment_id?.class_id?.course_id?.name ||
               item.enrollment_id?.class_id?.class_name ||
@@ -349,6 +352,14 @@ export default function StudentInvoicesScreen() {
                       ? dayjs(item.createdAt).format("DD/MM/YYYY HH:mm")
                       : "N/A"}
                   </Text>
+                  <View className="mt-2 flex-row items-center">
+                    <Text className={`text-xs ${invoiceIsOverdue(item) ? "font-semibold text-rose-700" : "text-slate-500"}`}>
+                      Hạn nộp: {dueDate ? dayjs(dueDate).format("DD/MM/YYYY") : "Chưa thiết lập"}
+                    </Text>
+                    {invoiceIsOverdue(item) ? (
+                      <FptBadge status="OVERDUE" label="Quá hạn" size="sm" />
+                    ) : null}
+                  </View>
 
                   <View className="mt-3 rounded-xl bg-fpt-grayBg p-3">
                     <View className="flex-row items-center justify-between">

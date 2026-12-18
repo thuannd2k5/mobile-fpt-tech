@@ -112,3 +112,18 @@ test('invoice creation only offers enrollments without an existing invoice', () 
     const invoices = [{ enrollment_id: 'first' }, { enrollment_id: { _id: 'second' }, status: 'CANCELLED' }];
     assert.deepEqual(uninvoicedEnrollments(enrollments, invoices).map(e => e._id), ['third']);
 });
+
+test('cash receipt search finds invoices by the enrolled student name', () => {
+    const { searchInvoicesByStudentName } = load();
+    const invoices = [
+        { _id: 'invoice-1', enrollment_id: { student_id: { name: 'Nguyễn An' } } },
+        { _id: 'invoice-2', enrollment_id: 'enrollment-2' },
+    ];
+    const enrollments = [
+        { _id: 'enrollment-2', student_id: { name: 'Trần Bình' } },
+    ];
+
+    assert.deepEqual(searchInvoicesByStudentName(invoices, 'nguyễn', enrollments), [invoices[0]]);
+    assert.deepEqual(searchInvoicesByStudentName(invoices, 'trần bình', enrollments), [invoices[1]]);
+    assert.deepEqual(searchInvoicesByStudentName(invoices, '', enrollments), []);
+});

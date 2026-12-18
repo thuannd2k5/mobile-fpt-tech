@@ -67,11 +67,12 @@ export const FptBadge: React.FC<FptBadgeProps> = ({
           defaultLabel: "Đã duyệt",
         };
       case "REJECTED":
+      case "OVERDUE":
         return {
           bg: "bg-rose-50",
           text: "text-rose-700",
           border: "border-rose-200",
-          defaultLabel: "Bị từ chối",
+          defaultLabel: normalized === "OVERDUE" ? "Quá hạn" : "Bị từ chối",
         };
       case "CANCELLED":
       case "INACTIVE":

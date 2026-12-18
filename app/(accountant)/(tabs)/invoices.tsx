@@ -8,17 +8,19 @@ import { RoleHero, RoleScreen, RoleSection, RoleTile } from '@/components/common
 import { FptButton } from '@/components/common/FptButton';
 import { FptInput } from '@/components/common/FptInput';
 import { FptBadge } from '@/components/common/FptBadge';
+import { FptDatePicker } from '@/components/common/FptDatePicker';
 import { FptEmptyState } from '@/components/common/FptEmptyState';
 import FptErrorBanner from '@/components/common/FptErrorBanner';
 import {
     AccountantEnrollment, AccountantInvoice, accountingDate, accountingError, createAccountantInvoice,
     enrollmentLabel, fetchAccountantEnrollments, fetchAccountantInvoices,
-    invoiceAmount, invoiceEnrollment, invoiceOutstanding, invoicePaid, money, refId, shortId,
-    statusLabel, updateAccountantInvoice, uninvoicedEnrollments,
+    invoiceAmount, invoiceEnrollment, invoiceOutstanding, invoicePaid, money, refId, shortId, statusLabel,
+    updateAccountantInvoice, uninvoicedEnrollments,
 } from '@/api/accountant';
 import { printFinancialDocument } from '@/utils/financialDocuments';
+import { invoiceDaysOverdue, invoiceDueDateIso, invoiceDueLabel, invoiceIsOverdue } from '@/utils/invoices';
 
-const statuses = ['UNPAID', 'PAID', 'CANCELLED', 'WAITING_CONFIRMATION', 'PARTIAL'];
+const statuses = ['OVERDUE', 'UNPAID', 'PAID', 'CANCELLED', 'WAITING_CONFIRMATION', 'PARTIAL'];
 
 export default function AccountingInvoicesScreen() {
     const router = useRouter();
@@ -42,6 +44,7 @@ export default function AccountingInvoicesScreen() {
     const [amount, setAmount] = useState('');
     const [discount, setDiscount] = useState('0');
     const [status, setStatus] = useState('UNPAID');
+    const [dueDate, setDueDate] = useState('');
     const refresh = useCallback(async () => {
         setLoading(true); setError('');
         try {
@@ -59,7 +62,7 @@ export default function AccountingInvoicesScreen() {
         return enrollment ? enrollmentLabel(enrollment) : `Ghi danh ${refId(row.enrollment_id) || 'chưa cập nhật'}`;
     }, [enrollments]);
     const filtered = useMemo(() => rows.filter((row) =>
-        (filter === 'ALL' || (filter === 'UNPAID' ? ['UNPAID', 'PENDING', 'WAITING_PAYMENT'].includes(row.status || '') : row.status === filter)) &&
+        (filter === 'ALL' || (filter === 'OVERDUE' ? invoiceIsOverdue(row) : filter === 'UNPAID' ? ['UNPAID', 'PENDING', 'WAITING_PAYMENT'].includes(row.status || '') : row.status === filter)) &&
         `${row._id} ${describe(row)}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())), [rows, filter, search, describe]);
     const eligibleEnrollments = uninvoicedEnrollments(enrollments, rows);
     const enrollmentOptions = (selected ? enrollments.filter(item => item._id === refId(selected.enrollment_id)) : eligibleEnrollments)
@@ -73,7 +76,9 @@ export default function AccountingInvoicesScreen() {
         setSelected(row); setEditing(edit); setFormError(''); setReferenceSearch('');
         setEnrollmentId(row ? refId(row.enrollment_id) : '');
         setAmount(row ? String(row.amount ?? 0) : ''); setDiscount(String(row?.discount_amount ?? 0));
-        setStatus(row?.status || 'UNPAID'); setVisible(true);
+        setStatus(row?.status || 'UNPAID');
+        setDueDate(row ? invoiceDueDateIso(row) : invoiceDueDateIso({ createdAt: new Date().toISOString() }));
+        setVisible(true);
     };
     const save = async () => {
         const method = selected ? 'PATCH' : 'POST';
@@ -86,12 +91,14 @@ export default function AccountingInvoicesScreen() {
             setFormError('Ghi danh này đã có hóa đơn hoặc không còn hợp lệ. Vui lòng tải lại danh sách.'); return;
         }
         const base = Number(amount), reduction = Number(discount);
-        if (!enrollmentId || !amount.trim() || !discount.trim() || !Number.isFinite(base) || !Number.isFinite(reduction) || base < 0 || reduction < 0 || reduction > base) {
-            setFormError('Chọn ghi danh, nhập học phí và giảm trừ hợp lệ (0 ≤ giảm trừ ≤ học phí).'); return;
+        const parsedDueDate = new Date(`${dueDate}T00:00:00.000Z`);
+        if (!enrollmentId || !amount.trim() || !discount.trim() || !Number.isFinite(base) || !Number.isFinite(reduction) || base < 0 || reduction < 0 || reduction > base ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || !Number.isFinite(parsedDueDate.getTime()) || parsedDueDate.toISOString().slice(0, 10) !== dueDate) {
+            setFormError('Chọn ghi danh, nhập học phí, giảm trừ và hạn nộp hợp lệ (0 ≤ giảm trừ ≤ học phí).'); return;
         }
         setSaving(true); setFormError('');
         try {
-            const payload = { enrollment_id: enrollmentId, amount: base, discount_amount: reduction, final_amount: base - reduction, status };
+            const payload = { enrollment_id: enrollmentId, amount: base, discount_amount: reduction, final_amount: base - reduction, status, due_date: parsedDueDate.toISOString() };
             if (selected?._id) await updateAccountantInvoice(selected._id, payload);
             else await createAccountantInvoice(payload);
             setVisible(false); await refresh();
@@ -118,6 +125,7 @@ export default function AccountingInvoicesScreen() {
                 finalAmount: invoiceAmount(selected),
                 status: statusLabel(selected.status),
                 date: accountingDate(selected.createdAt),
+                dueDate: accountingDate(invoiceDueDateIso(selected)),
             });
         } catch (reason) {
             Alert.alert('Không thể in hóa đơn', accountingError(reason));
@@ -135,7 +143,10 @@ export default function AccountingInvoicesScreen() {
                     {['ALL', ...statuses].map((item) => <TouchableOpacity key={item} accessibilityRole="button" accessibilityState={{ selected: filter === item }} onPress={() => setFilter(item)} className={`mr-2 min-h-[44px] justify-center rounded-full border px-4 ${filter === item ? 'border-fpt-orange bg-orange-50' : 'border-slate-200 bg-white'}`}><Text className={`text-xs font-semibold ${filter === item ? 'text-fpt-orange' : 'text-slate-600'}`}>{item === 'ALL' ? 'Tất cả' : statusLabel(item)}</Text></TouchableOpacity>)}
                 </ScrollView>
                 {loading ? <ActivityIndicator color="#F26522" /> : !error && !filtered.length ? <FptEmptyState title="Chưa có hóa đơn phù hợp" description="Thử thay đổi tìm kiếm hoặc trạng thái lọc." /> : <RoleSection title={`${filtered.length} hóa đơn`}>
-                    {filtered.map((row) => <RoleTile key={row._id} title={`HĐ ${shortId(row._id)} • ${money(invoiceAmount(row))}`} subtitle={`${describe(row)}\nĐã nộp ${money(invoicePaid(row))} • Còn nợ ${money(invoiceOutstanding(row))}`} onPress={() => open(row)} trailing={<FptBadge status={row.status} label={statusLabel(row.status)} size="sm" />} />)}
+                    {filtered.map((row) => {
+                        const overdue = invoiceIsOverdue(row);
+                        return <RoleTile key={row._id} title={`HĐ ${shortId(row._id)} • ${money(invoiceAmount(row))}`} subtitle={`${describe(row)}\nĐã nộp ${money(invoicePaid(row))} • Còn nợ ${money(invoiceOutstanding(row))}\n${invoiceDueLabel(row)}`} onPress={() => open(row)} trailing={<FptBadge status={overdue ? 'OVERDUE' : row.status} label={overdue ? `Quá hạn ${invoiceDaysOverdue(row)} ngày` : statusLabel(row.status)} size="sm" />} />;
+                    })}
                 </RoleSection>}
             </>}
         </RoleScreen>
@@ -160,6 +171,8 @@ export default function AccountingInvoicesScreen() {
                             </RoleSection>
                             <FptInput label="Học phí (đ)" keyboardType="decimal-pad" value={amount} onChangeText={setAmount} editable={!saving} />
                             <FptInput label="Giảm trừ (đ)" keyboardType="decimal-pad" value={discount} onChangeText={setDiscount} editable={!saving} />
+                            {!selected ? <Text className="mb-2 text-xs leading-5 text-slate-500">Hạn nộp mặc định là 7 ngày kể từ ngày lập hóa đơn; kế toán có thể điều chỉnh.</Text> : null}
+                            <FptDatePicker label="Hạn nộp học phí" value={dueDate} onChange={setDueDate} disabled={saving} quickBaseDate={dueDate} />
                             <RoleTile title={money(Number(amount) - Number(discount))} subtitle="Thành tiền = học phí − giảm trừ" />
                             <RoleSection title="Trạng thái hóa đơn">
                                 <Text className="mb-3 text-sm leading-6 text-slate-500">Trạng thái thanh toán được cập nhật tự động khi duyệt phiếu thu. Chỉ có thể hủy hóa đơn tại đây.</Text>
@@ -167,13 +180,15 @@ export default function AccountingInvoicesScreen() {
                             </RoleSection>
                             <FptButton title={selected ? 'Lưu hóa đơn' : 'Tạo hóa đơn'} loading={saving} onPress={() => void save()} />
                         </> : selected ? <>
-                            <RoleHero eyebrow="Học phí phải thu" title={money(invoiceOutstanding(selected))} description={`${statusLabel(selected.status)} • Đã nộp ${money(invoicePaid(selected))}`} />
+                            <RoleHero eyebrow="Học phí phải thu" title={money(invoiceOutstanding(selected))} description={`${invoiceIsOverdue(selected) ? invoiceDueLabel(selected) : statusLabel(selected.status)} • Đã nộp ${money(invoicePaid(selected))}`} />
                             <RoleSection title="Thông tin chứng từ">
                                 <RoleTile title="Học viên / Lớp" subtitle={describe(selected)} />
                                 <RoleTile title="Ghi danh" subtitle={refId(selected.enrollment_id)} />
                                 <RoleTile title="Học phí" subtitle={money(selected.amount)} />
                                 <RoleTile title="Giảm trừ" subtitle={money(selected.discount_amount)} />
                                 <RoleTile title="Ngày tạo" subtitle={accountingDate(selected.createdAt)} icon="calendar-outline" />
+                                <RoleTile title="Hạn nộp" subtitle={accountingDate(invoiceDueDateIso(selected))} icon="time-outline" />
+                                {invoiceIsOverdue(selected) ? <FptBadge status="OVERDUE" label={`Quá hạn ${invoiceDaysOverdue(selected)} ngày`} /> : null}
                             </RoleSection>
                             <FptButton title="In hóa đơn" variant="outline" className="mb-3" onPress={() => void printInvoice()} />
                             {invoiceOutstanding(selected) > 0 && !['PAID', 'CANCELLED'].includes(selected.status?.toUpperCase() || '') && allowed('POST', '/api/v1/payments') && allowed('GET', '/api/v1/payments') && allowed('PATCH', '/api/v1/payments/:id') ? <FptButton title={selected.status?.toUpperCase() === 'WAITING_CONFIRMATION' ? 'Mở yêu cầu chờ duyệt' : 'Ghi nhận / duyệt thanh toán'} className="mb-3" onPress={() => { close(); router.push({ pathname: '/(accountant)/(tabs)/payments', params: { invoiceId: selected._id } }); }} /> : null}

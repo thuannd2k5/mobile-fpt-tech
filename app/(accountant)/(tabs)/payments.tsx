@@ -14,8 +14,9 @@ import {
     AccountantEnrollment, AccountantInvoice, AccountantPayment, accountingDate, accountingError,
     accountantPaymentStatus, createAccountantReceipt, enrollmentLabel, fetchAccountantEnrollments,
     fetchAccountantInvoices, fetchAccountantPayments, invoiceAmount, invoiceEnrollment,
+    invoiceStudentName,
     invoiceOutstanding, methodLabel, money, paymentAmount, refId, shortId, statusLabel,
-    updateAccountantPayment,
+    searchInvoicesByStudentName, updateAccountantPayment,
 } from '@/api/accountant';
 import { printFinancialDocument } from '@/utils/financialDocuments';
 
@@ -86,7 +87,9 @@ export default function AccountingPaymentsScreen() {
             invoiceOutstanding(item) > 0
         );
     });
-    const invoiceOptions = availableInvoices.filter((item) => `${item._id} ${describeInvoice(item)}`.toLocaleLowerCase().includes(referenceSearch.trim().toLocaleLowerCase()));
+    const invoiceOptions = referenceSearch.trim()
+        ? searchInvoicesByStudentName(availableInvoices, referenceSearch, enrollments)
+        : availableInvoices.filter((item) => item._id === invoiceId);
     const open = useCallback((row: AccountantPayment | null, edit = false, forInvoice = '') => {
         setSelected(row); setEditing(edit); setFormError(''); setReferenceSearch('');
         setInvoiceId(row ? refId(row.invoice_id) : forInvoice);
@@ -219,13 +222,22 @@ export default function AccountingPaymentsScreen() {
                         <Text selectable className="mb-5 text-xs leading-5 text-slate-500">{selected?._id || 'Ghi nhận chứng từ cho một hóa đơn có sẵn.'}</Text>
                         {formError ? <Text accessibilityRole="alert" className="mb-4 rounded-2xl bg-red-50 p-4 text-sm text-red-700">{formError}</Text> : null}
                         {editing ? <>
-                            <RoleSection title="Hóa đơn liên quan">
+                            <RoleSection title="Chọn học viên có hóa đơn">
                                 <Text className="mb-3 text-sm leading-6 text-slate-600">{invoices.find((item) => item._id === invoiceId) ? describeInvoice(invoices.find((item) => item._id === invoiceId)!) : invoiceId ? `Hóa đơn ${invoiceId}` : 'Chưa chọn hóa đơn'}</Text>
                                 {readInvoices ? <>
-                                    <FptInput placeholder="Tìm hóa đơn, học viên, lớp…" value={referenceSearch} onChangeText={setReferenceSearch} editable={!saving} />
+                                    <FptInput label="Tìm theo tên học viên" placeholder="Nhập tên học viên…" value={referenceSearch} onChangeText={setReferenceSearch} editable={!saving} />
                                     <ScrollView nestedScrollEnabled style={{ maxHeight: 240 }}>
-                                        {invoiceOptions.map((item) => <TouchableOpacity key={item._id} accessibilityRole="button" accessibilityState={{ selected: item._id === invoiceId }} disabled={saving} onPress={() => { setInvoiceId(item._id || ''); setAmount(String(invoiceOutstanding(item))); }} className={`mb-2 rounded-xl border p-3 ${item._id === invoiceId ? 'border-fpt-orange bg-orange-50' : 'border-slate-200 bg-white'}`}><Text className="text-sm font-semibold leading-6 text-slate-900">{describeInvoice(item)}</Text><Text className="mt-1 text-xs text-slate-500">{statusLabel(item.status)} • Còn nợ {money(invoiceOutstanding(item))}</Text></TouchableOpacity>)}
-                                        {!invoiceOptions.length ? <Text className="mb-3 text-sm text-slate-500">Không có hóa đơn phù hợp.</Text> : null}
+                                        {invoiceOptions.map((item) => {
+                                            const enrollment = invoiceEnrollment(item, enrollments);
+                                            const classroom = typeof enrollment?.class_id === 'object' ? enrollment.class_id.class_name : '';
+                                            return <TouchableOpacity key={item._id} accessibilityRole="button" accessibilityState={{ selected: item._id === invoiceId }} disabled={saving} onPress={() => { setInvoiceId(item._id || ''); setAmount(String(invoiceOutstanding(item))); }} className={`mb-2 rounded-xl border p-3 ${item._id === invoiceId ? 'border-fpt-orange bg-orange-50' : 'border-slate-200 bg-white'}`}>
+                                                <Text className="text-sm font-semibold leading-6 text-slate-900">{invoiceStudentName(item, enrollments) || 'Học viên chưa cập nhật'}</Text>
+                                                <Text className="mt-1 text-xs text-slate-600">HĐ {shortId(item._id)}{classroom ? ` • ${classroom}` : ''}</Text>
+                                                <Text className="mt-1 text-xs text-slate-500">{statusLabel(item.status)} • Còn nợ {money(invoiceOutstanding(item))}</Text>
+                                            </TouchableOpacity>;
+                                        })}
+                                        {!referenceSearch.trim() && !invoiceOptions.length ? <Text className="mb-3 text-sm text-slate-500">Nhập tên học viên để tìm hóa đơn còn công nợ.</Text> : null}
+                                        {referenceSearch.trim() && !invoiceOptions.length ? <Text className="mb-3 text-sm text-slate-500">Không tìm thấy hóa đơn còn công nợ của học viên này.</Text> : null}
                                     </ScrollView>
                                 </> : null}
                             </RoleSection>

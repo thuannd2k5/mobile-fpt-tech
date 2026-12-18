@@ -122,6 +122,7 @@ export interface IInvoice {
   discount_amount?: number;
   final_amount?: number;
   paid_amount?: number;
+  due_date?: string;
   status?: "PAID" | "PENDING" | "CANCELLED" | string;
   createdAt?: string;
   updatedAt?: string;
