@@ -6,6 +6,7 @@ export default function CommonLayout() {
             <Stack.Screen name="chat" />
             <Stack.Screen name="chat-room/[id]" />
             <Stack.Screen name="change-password" />
+            <Stack.Screen name="notifications" />
         </Stack>
     );
 }

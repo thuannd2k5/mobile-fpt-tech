@@ -11,9 +11,10 @@ import { IClassroom } from '@/types/backend';
 import { FptHeader, FptLoading, FptBadge, FptCard } from '@/components/common';
 
 import FptErrorBanner from '@/components/common/FptErrorBanner';
+import ClassAcademicPanel from '@/features/academic/ClassAcademicPanel';
 
 export default function ClassDetailScreen() {
-    const { id } = useLocalSearchParams<{ id: string }>();
+    const { id, date } = useLocalSearchParams<{ id: string; date?: string }>();
 
     const [loadError, setLoadError] = useState('');
     const [loading, setLoading] = useState(true);
@@ -124,6 +125,8 @@ export default function ClassDetailScreen() {
                         </Text>
                     </View>
                 </View>
+                <ClassAcademicPanel key={id + (date || '')} id={id} mode="student" selectedDate={date}
+                    firstDate={classroom.start_date} lastDate={classroom.end_date} />
             </ScrollView>
         </View>
     );

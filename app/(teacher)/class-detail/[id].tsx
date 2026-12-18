@@ -14,9 +14,10 @@ import { IClassroom, IPortalEnrollment } from '@/types/backend';
 import { FptHeader, FptLoading, FptBadge, FptCard } from '@/components/common';
 
 import FptErrorBanner from '@/components/common/FptErrorBanner';
+import ClassAcademicPanel from '@/features/academic/ClassAcademicPanel';
 
 export default function TeacherClassDetailScreen() {
-    const { id } = useLocalSearchParams<{ id: string }>();
+    const { id, date } = useLocalSearchParams<{ id: string; date?: string }>();
 
     const [loadError, setLoadError] = useState('');
     const [loading, setLoading] = useState(true);
@@ -137,6 +138,9 @@ export default function TeacherClassDetailScreen() {
                         </View>
                     </View>
                 </FptCard>
+
+                <ClassAcademicPanel key={id + (date || '')} id={id} mode="teacher" learners={students} selectedDate={date}
+                    firstDate={classroom.start_date} lastDate={classroom.end_date} />
 
                 {/* Students Management */}
                 <View className="mt-2">

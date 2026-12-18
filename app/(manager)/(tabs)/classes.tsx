@@ -28,6 +28,7 @@ import { FptInput } from "@/components/common/FptInput";
 import { FptTimePicker } from "@/components/common/FptTimePicker";
 import { FptWeekdayPicker, formatWeekdaysLabel } from "@/components/common/FptWeekdayPicker";
 import { FptDatePicker, formatDateVi } from "@/components/common/FptDatePicker";
+import ClassAcademicPanel from "@/features/academic/ClassAcademicPanel";
 import { FptLoading } from "@/components/common/FptLoading";
 import { ManagerChoice } from "@/features/manager/ManagerChoice";
 import { useAppSelector } from "@/redux/hooks";
@@ -666,6 +667,9 @@ export default function ManagerClasses() {
                   icon="information-circle-outline"
                 />
               </RoleSection>
+              {selected._id ? <ClassAcademicPanel key={selected._id} id={selected._id} mode="manager"
+                canManage={canEdit && !["CANCELLED", "COMPLETED"].includes(selected.status || "")}
+                firstDate={selected.start_date} lastDate={selected.end_date} /> : null}
               {canEdit ? (
                 <>
                   <FptButton

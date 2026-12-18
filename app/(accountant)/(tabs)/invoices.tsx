@@ -19,6 +19,7 @@ import {
 } from '@/api/accountant';
 import { printFinancialDocument } from '@/utils/financialDocuments';
 import { invoiceDaysOverdue, invoiceDueDateIso, invoiceDueLabel, invoiceIsOverdue } from '@/utils/invoices';
+import { sendTuitionReminder } from '@/api/notifications';
 
 const statuses = ['OVERDUE', 'UNPAID', 'PAID', 'CANCELLED', 'WAITING_CONFIRMATION', 'PARTIAL'];
 
@@ -38,6 +39,7 @@ export default function AccountingInvoicesScreen() {
     const [selected, setSelected] = useState<AccountantInvoice | null>(null);
     const [editing, setEditing] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [sentReminder, setSentReminder] = useState(false);
     const [formError, setFormError] = useState('');
     const [enrollmentId, setEnrollmentId] = useState('');
     const [referenceSearch, setReferenceSearch] = useState('');
@@ -74,11 +76,29 @@ export default function AccountingInvoicesScreen() {
     const close = () => { if (!saving) setVisible(false); };
     const open = (row: AccountantInvoice | null, edit = false) => {
         setSelected(row); setEditing(edit); setFormError(''); setReferenceSearch('');
+        setSentReminder(false);
         setEnrollmentId(row ? refId(row.enrollment_id) : '');
         setAmount(row ? String(row.amount ?? 0) : ''); setDiscount(String(row?.discount_amount ?? 0));
         setStatus(row?.status || 'UNPAID');
         setDueDate(row ? invoiceDueDateIso(row) : invoiceDueDateIso({ createdAt: new Date().toISOString() }));
         setVisible(true);
+    };
+    const reminderRecipient = selected ? refId(invoiceEnrollment(selected, enrollments)?.student_id) : undefined;
+    const remind = async () => {
+        if (!selected?._id || !reminderRecipient || saving || sentReminder) return;
+        setSaving(true);
+        setFormError('');
+        try {
+            await sendTuitionReminder(
+                reminderRecipient,
+                `Hóa đơn INV-${shortId(selected._id)} còn ${money(invoiceOutstanding(selected))}. Hạn nộp: ${accountingDate(invoiceDueDateIso(selected))}. Bạn có thể xem chi tiết trong mục Học phí.`,
+            );
+            setSentReminder(true);
+        } catch (reason) {
+            setFormError(accountingError(reason));
+        } finally {
+            setSaving(false);
+        }
     };
     const save = async () => {
         const method = selected ? 'PATCH' : 'POST';
@@ -191,6 +211,11 @@ export default function AccountingInvoicesScreen() {
                                 {invoiceIsOverdue(selected) ? <FptBadge status="OVERDUE" label={`Quá hạn ${invoiceDaysOverdue(selected)} ngày`} /> : null}
                             </RoleSection>
                             <FptButton title="In hóa đơn" variant="outline" className="mb-3" onPress={() => void printInvoice()} />
+                            {reminderRecipient && invoiceOutstanding(selected) > 0 && ['UNPAID', 'PENDING', 'WAITING_PAYMENT', 'PARTIAL', 'OVERDUE'].includes(currentStatus) &&
+                                allowed('POST', '/api/v1/notifications') ? (
+                                    <FptButton title={sentReminder ? 'Đã gửi nhắc học phí' : 'Gửi nhắc học phí'} variant="outline"
+                                        className="mb-3" disabled={sentReminder} loading={saving} onPress={() => void remind()} />
+                                ) : null}
                             {invoiceOutstanding(selected) > 0 && !['PAID', 'CANCELLED'].includes(selected.status?.toUpperCase() || '') && allowed('POST', '/api/v1/payments') && allowed('GET', '/api/v1/payments') && allowed('PATCH', '/api/v1/payments/:id') ? <FptButton title={selected.status?.toUpperCase() === 'WAITING_CONFIRMATION' ? 'Mở yêu cầu chờ duyệt' : 'Ghi nhận / duyệt thanh toán'} className="mb-3" onPress={() => { close(); router.push({ pathname: '/(accountant)/(tabs)/payments', params: { invoiceId: selected._id } }); }} /> : null}
                             {allowed('PATCH', '/api/v1/invoices/:id') ? <FptButton title="Chỉnh sửa hóa đơn" variant="outline" className="mb-3" onPress={() => setEditing(true)} /> : null}
                         </> : null}

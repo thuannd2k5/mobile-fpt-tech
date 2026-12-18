@@ -63,9 +63,11 @@ EXPO_PUBLIC_PAYMENT_ACCOUNT_NAME=<ten_chu_tai_khoan>
 
 Đây là thông tin công khai được đưa vào ứng dụng; không đặt thông tin đăng nhập ngân hàng tại đây. Khởi động lại Expo sau khi đổi cấu hình. QR chỉ hỗ trợ điền thông tin chuyển khoản; trạng thái hóa đơn lấy từ backend, không tự đổi khi đóng hướng dẫn.
 
-## Giới hạn lịch học
+## Lịch học và kết quả
 
-Backend hiện trả khung giờ lớp (`start_time`, `end_time`), chưa có thứ học hoặc ngày của từng buổi. Màn hình học viên hiển thị các lớp đã ghi danh và khung giờ của lớp, không suy diễn lịch từng buổi. Giảng viên quản lý lịch rảnh riêng trong tab Lịch rảnh.
+Lịch từng buổi sử dụng thứ học, ngày bắt đầu và ngày kết thúc của lớp. Hãy bổ sung các trường này cho lớp cũ chỉ có khung giờ. Quản lý có quyền chỉnh sửa lớp có thể chọn một buổi để dời ngày, đổi giờ, đổi phòng hoặc hủy. Giảng viên ghi điểm danh trong chi tiết lớp và có thể lưu nháp hoặc công bố điểm giữa kỳ, cuối kỳ và nhận xét. Học viên đã nộp đủ học phí xem lịch, điểm danh của mình và phần kết quả đã công bố.
+
+Biểu tượng chuông mở hộp thông báo trong ứng dụng. Kế toán có quyền gửi thông báo có thể nhắc học phí từ chi tiết hóa đơn còn nợ. Tính năng **Quên mật khẩu** trên màn hình đăng nhập cần cấu hình gửi email ở backend.
 
 ## Không gian theo vai trò
 

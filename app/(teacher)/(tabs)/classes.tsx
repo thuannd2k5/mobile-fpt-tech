@@ -10,16 +10,14 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useAppSelector } from '@/redux/hooks';
 import { callFetchMyTeachingClassrooms } from '@/api';
 import { IClassroomWithDetails } from '@/types/backend';
-import { FptCard, FptBadge, FptLoading, FptEmptyState } from '@/components/common';
+import { FptCard, FptBadge, FptLoading, FptEmptyState, formatDateVi, formatWeekdaysLabel } from '@/components/common';
 
 import FptErrorBanner from '@/components/common/FptErrorBanner';
 
 export default function TeacherClassesScreen() {
     const router = useRouter();
-    const teacherId = useAppSelector((state) => state.account.user._id);
 
     const [loadError, setLoadError] = useState('');
     const [loading, setLoading] = useState(true);
@@ -30,18 +28,14 @@ export default function TeacherClassesScreen() {
     const fetchClasses = useCallback(async () => {
         setLoadError('');
         try {
-            if (!teacherId) throw new Error('Thiếu thông tin giảng viên');
-            const res = await callFetchMyTeachingClassrooms(teacherId);
-            if (res && res.data && Array.isArray(res.data.result)) {
-                setClasses(res.data.result);
-            }
+            setClasses(await callFetchMyTeachingClassrooms());
         } catch {
             setLoadError('Không thể tải dữ liệu. Vui lòng kiểm tra kết nối và thử lại.');
         } finally {
             setLoading(false);
             setRefreshing(false);
         }
-    }, [teacherId]);
+    }, []);
 
     useEffect(() => {
         fetchClasses();

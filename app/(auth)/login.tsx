@@ -95,6 +95,8 @@ export default function LoginScreen() {
                                 <FptButton title="Đăng nhập" onPress={handleLogin} loading={loading} size="lg"
                                     iconRight={<Ionicons name="arrow-forward" size={20} color="#FFFFFF" />} />
                             </View>
+                            <FptButton title="Quên mật khẩu?" variant="ghost" disabled={loading}
+                                onPress={() => router.push('/(auth)/forgot-password')} />
                         </View>
                         <View className="mt-5 flex-row flex-wrap items-center justify-center">
                             <Text className="text-sm text-slate-500">Bạn mới đến FPT Education? </Text>

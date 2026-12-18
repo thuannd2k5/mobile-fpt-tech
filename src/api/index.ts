@@ -1,4 +1,5 @@
 import axios from './axios-customize';
+import { responseData } from './response';
 import {
     IAccount,
     IBackendRes,
@@ -21,7 +22,6 @@ import {
     IRoom,
     IUser,
 } from '@/types/backend';
-import { getUserId } from '@/utils/storage';
 
 const list = <T>(resource: string, query = '') =>
     axios.get<any, IBackendRes<IModelPaginate<T>>>(`/${resource}${query ? `?${query}` : ''}`);
@@ -83,16 +83,8 @@ export const callFetchClassroom = (query = '') => list<IClassroom>('classrooms',
 export const callFetchClassroomById = (id: string) => findById<IClassroom>('classrooms', id);
 export const callFetchOpenClassroomsForCourse = (courseId: string) =>
     axios.get<any, IBackendRes<IClassroom[]>>(`/classrooms/course/${courseId}/open`);
-export const callFetchMyTeachingClassrooms = async (teacherId?: string) => {
-    const id = teacherId || (await getUserId());
-    if (id) {
-        return list<IClassroomWithDetails>(
-            'classrooms',
-            `teacher_id=${id}&populate=course_id,teacher_id&pageSize=1000`
-        );
-    }
-    return list<IClassroomWithDetails>('classrooms', 'populate=course_id,teacher_id&pageSize=1000');
-};
+export const callFetchMyTeachingClassrooms = () =>
+    axios.get<unknown, IBackendRes<IClassroomWithDetails[]>>('/classrooms/teaching').then(responseData);
 
 // --- ENROLLMENTS APIS ---
 export const callFetchMyEnrollments = () =>
@@ -116,7 +108,13 @@ export const callRequestPayment = (value: {
     invoice_id: string;
     payment_method: 'BANK_TRANSFER' | 'CASH';
     amount: number;
-}) => axios.post<any, IBackendRes<IPayment>>('/payments/request', value);
+}) => axios.post<unknown, IBackendRes<IPayment>>('/payments/request', value).then(responseData);
+
+export const requestPasswordReset = (email: string) =>
+    axios.post<unknown, IBackendRes<{ accepted: true }>>('/auth/forgot-password', { email }).then(responseData);
+
+export const resetPassword = (email: string, code: string, password: string) =>
+    axios.post<unknown, IBackendRes<{ changed: true }>>('/auth/reset-password', { email, code, password }).then(responseData);
 
 // --- BACKOFFICE APIs ---
 // These resources mirror the modules available under `/admin` in the web portal.

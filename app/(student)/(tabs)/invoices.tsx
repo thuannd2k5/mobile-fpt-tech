@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import dayjs from "dayjs";
 import {
@@ -102,9 +103,9 @@ export default function StudentInvoicesScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  useFocusEffect(useCallback(() => {
+    void loadData();
+  }, [loadData]));
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -112,6 +113,7 @@ export default function StudentInvoicesScreen() {
   };
 
   const submitPaymentRequest = async () => {
+    if (submittingPayment) return;
     const invoice = selectedInvoice;
     if (!invoice?._id) {
       setPaymentError("Không xác định được hóa đơn cần thanh toán.");

@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import FptLogoutButton from './FptLogoutButton';
 
 export function RoleScreen({
@@ -25,6 +26,7 @@ export function RoleScreen({
     refreshing?: boolean;
     onRefresh?: () => void;
 }) {
+    const router = useRouter();
     return (
         <SafeAreaView edges={['top']} className="flex-1 bg-fpt-grayBg">
             <ScrollView
@@ -50,6 +52,14 @@ export function RoleScreen({
                             {eyebrow}
                         </Text>
                     </View>
+                    <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel="Thông báo"
+                        className="mr-2 min-h-[44px] min-w-[44px] items-center justify-center rounded-2xl bg-white"
+                        onPress={() => router.push('/(common)/notifications')}
+                    >
+                        <Ionicons name="notifications-outline" size={22} color="#0050B3" />
+                    </TouchableOpacity>
                     <FptLogoutButton />
                 </View>
                 <Text className="text-2xl font-bold text-slate-900">
