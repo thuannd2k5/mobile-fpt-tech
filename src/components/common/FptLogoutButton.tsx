@@ -8,7 +8,7 @@ import { clearAuthStorage } from '@/utils/storage';
 import { logoutSession } from '@/utils/logout';
 import { FptButton } from './FptButton';
 
-export default function FptLogoutButton() {
+export default function FptLogoutButton({ compact = false }: { compact?: boolean }) {
     const dispatch = useAppDispatch();
     const [visible, setVisible] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -34,9 +34,10 @@ export default function FptLogoutButton() {
     return <>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Đăng xuất"
             onPress={() => { setError(''); setVisible(true); }}
-            className="min-h-[44px] flex-row items-center rounded-xl border border-red-100 bg-red-50 px-3">
-            <Ionicons name="log-out-outline" size={19} color="#B42318" />
-            <Text className="ml-2 text-sm font-semibold text-red-700">Đăng xuất</Text>
+            className={compact ? 'h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white'
+                : 'min-h-[44px] flex-row items-center rounded-xl border border-red-100 bg-red-50 px-3'}>
+            <Ionicons name="log-out-outline" size={19} color={compact ? '#475569' : '#B42318'} />
+            {!compact ? <Text className="ml-2 text-sm font-semibold text-red-700">Đăng xuất</Text> : null}
         </TouchableOpacity>
         <Modal visible={visible} transparent animationType="fade" onRequestClose={() => { if (!loading) setVisible(false); }}>
             <View className="flex-1 items-center justify-center bg-black/50 px-6">

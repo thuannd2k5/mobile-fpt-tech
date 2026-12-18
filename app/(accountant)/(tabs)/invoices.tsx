@@ -1,10 +1,10 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TouchableOpacity } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAppSelector } from '@/redux/hooks';
 import { canUse } from '@/utils/permissions';
-import { RoleHero, RoleScreen, RoleSection, RoleTile } from '@/components/common/RoleScreen';
+import { RoleScreen, RoleSection, RoleTile } from '@/components/common/RoleScreen';
 import { FptButton } from '@/components/common/FptButton';
 import { FptInput } from '@/components/common/FptInput';
 import { FptBadge } from '@/components/common/FptBadge';
@@ -70,6 +70,9 @@ export default function AccountingInvoicesScreen() {
     const enrollmentOptions = (selected ? enrollments.filter(item => item._id === refId(selected.enrollment_id)) : eligibleEnrollments)
         .filter((item) => `${item._id} ${enrollmentLabel(item)}`.toLocaleLowerCase().includes(referenceSearch.trim().toLocaleLowerCase()));
     const currentStatus = selected?.status?.toUpperCase() || 'UNPAID';
+    const awaitingReview = currentStatus === 'WAITING_CONFIRMATION';
+    const canOpenPayments = allowed('GET', '/api/v1/payments') && (awaitingReview
+        ? allowed('PATCH', '/api/v1/payments/:id') : allowed('POST', '/api/v1/payments'));
     const canCancelInvoice = !!selected &&
         !['PAID', 'PARTIAL', 'WAITING_CONFIRMATION', 'CANCELLED'].includes(currentStatus) &&
         invoicePaid(selected) === 0;
@@ -152,8 +155,7 @@ export default function AccountingInvoicesScreen() {
         }
     };
     return <>
-        <RoleScreen title="Hóa đơn & công nợ" subtitle="Quản lý học phí theo từng ghi danh" eyebrow="Kế toán" refreshing={loading} onRefresh={() => void refresh()}>
-            <RoleHero eyebrow="Invoice management" title="Chứng từ học phí" description="Tra cứu số tiền, ghi danh và trạng thái thanh toán." />
+        <RoleScreen title="Hóa đơn & công nợ" eyebrow="Kế toán" refreshing={loading} onRefresh={() => void refresh()}>
             {allowed('POST') && readEnrollments && read ? <FptButton title="Lập hóa đơn" className="mb-5" onPress={() => open(null, true)} disabled={loading || !!error || !eligibleEnrollments.length} /> : null}
             {allowed('POST') && readEnrollments && read && !loading && !error && !eligibleEnrollments.length ? <Text className="mb-4 text-xs leading-5 text-slate-500">Các ghi danh hiện tại đều đã có hóa đơn. Bạn có thể xem hoặc cập nhật hóa đơn hiện có.</Text> : null}
             {error ? <FptErrorBanner message={error} onRetry={() => void refresh()} /> : null}
@@ -200,7 +202,20 @@ export default function AccountingInvoicesScreen() {
                             </RoleSection>
                             <FptButton title={selected ? 'Lưu hóa đơn' : 'Tạo hóa đơn'} loading={saving} onPress={() => void save()} />
                         </> : selected ? <>
-                            <RoleHero eyebrow="Học phí phải thu" title={money(invoiceOutstanding(selected))} description={`${invoiceIsOverdue(selected) ? invoiceDueLabel(selected) : statusLabel(selected.status)} • Đã nộp ${money(invoicePaid(selected))}`} />
+                            <View className="mb-4 rounded-3xl border border-blue-100 bg-blue-50 p-4">
+                                <Text className="text-sm font-semibold text-slate-700">Còn phải thu</Text>
+                                <Text className="mt-1 text-2xl font-bold text-fpt-blue">{money(invoiceOutstanding(selected))}</Text>
+                                <View className="mt-3 flex-row flex-wrap items-center gap-2">
+                                    <FptBadge status={invoiceIsOverdue(selected) ? 'OVERDUE' : selected.status} size="sm"
+                                        label={invoiceIsOverdue(selected) ? `Quá hạn ${invoiceDaysOverdue(selected)} ngày` : statusLabel(selected.status)} />
+                                    <Text className="text-xs font-medium text-slate-600">Đã nộp {money(invoicePaid(selected))}</Text>
+                                </View>
+                            </View>
+                            {invoiceOutstanding(selected) > 0 && !['PAID', 'CANCELLED'].includes(currentStatus) && canOpenPayments ? (
+                                <FptButton title={awaitingReview ? 'Duyệt yêu cầu thanh toán' : 'Ghi nhận thanh toán'} variant="secondary"
+                                    className="mb-4" disabled={saving}
+                                    onPress={() => { close(); router.push({ pathname: '/(accountant)/(tabs)/payments', params: { invoiceId: selected._id } }); }} />
+                            ) : null}
                             <RoleSection title="Thông tin chứng từ">
                                 <RoleTile title="Học viên / Lớp" subtitle={describe(selected)} />
                                 <RoleTile title="Ghi danh" subtitle={refId(selected.enrollment_id)} />
@@ -208,7 +223,6 @@ export default function AccountingInvoicesScreen() {
                                 <RoleTile title="Giảm trừ" subtitle={money(selected.discount_amount)} />
                                 <RoleTile title="Ngày tạo" subtitle={accountingDate(selected.createdAt)} icon="calendar-outline" />
                                 <RoleTile title="Hạn nộp" subtitle={accountingDate(invoiceDueDateIso(selected))} icon="time-outline" />
-                                {invoiceIsOverdue(selected) ? <FptBadge status="OVERDUE" label={`Quá hạn ${invoiceDaysOverdue(selected)} ngày`} /> : null}
                             </RoleSection>
                             <FptButton title="In hóa đơn" variant="outline" className="mb-3" onPress={() => void printInvoice()} />
                             {reminderRecipient && invoiceOutstanding(selected) > 0 && ['UNPAID', 'PENDING', 'WAITING_PAYMENT', 'PARTIAL', 'OVERDUE'].includes(currentStatus) &&
@@ -216,7 +230,6 @@ export default function AccountingInvoicesScreen() {
                                     <FptButton title={sentReminder ? 'Đã gửi nhắc học phí' : 'Gửi nhắc học phí'} variant="outline"
                                         className="mb-3" disabled={sentReminder} loading={saving} onPress={() => void remind()} />
                                 ) : null}
-                            {invoiceOutstanding(selected) > 0 && !['PAID', 'CANCELLED'].includes(selected.status?.toUpperCase() || '') && allowed('POST', '/api/v1/payments') && allowed('GET', '/api/v1/payments') && allowed('PATCH', '/api/v1/payments/:id') ? <FptButton title={selected.status?.toUpperCase() === 'WAITING_CONFIRMATION' ? 'Mở yêu cầu chờ duyệt' : 'Ghi nhận / duyệt thanh toán'} className="mb-3" onPress={() => { close(); router.push({ pathname: '/(accountant)/(tabs)/payments', params: { invoiceId: selected._id } }); }} /> : null}
                             {allowed('PATCH', '/api/v1/invoices/:id') ? <FptButton title="Chỉnh sửa hóa đơn" variant="outline" className="mb-3" onPress={() => setEditing(true)} /> : null}
                         </> : null}
                     </ScrollView>

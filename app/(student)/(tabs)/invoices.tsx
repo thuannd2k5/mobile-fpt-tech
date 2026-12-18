@@ -27,7 +27,6 @@ import {
   isInvoicePayable,
 } from "@/utils/invoices";
 import { paymentBank } from "@/config/payment";
-import { RoleHero } from "@/components/common/RoleScreen";
 import FptErrorBanner from "@/components/common/FptErrorBanner";
 import {
   callCancelMyEnrollment,
@@ -43,6 +42,7 @@ import {
   FptEmptyState,
   FptButton,
   FptInput,
+  FptSegmentedControl,
 } from "@/components/common";
 
 export default function StudentInvoicesScreen() {
@@ -232,62 +232,26 @@ export default function StudentInvoicesScreen() {
   return (
     <SafeAreaView className="flex-1 bg-fpt-grayBg" edges={["top"]}>
       {/* Header */}
-      <View className="bg-white px-5 pt-5 pb-4 border-b border-slate-100">
-        <Text className="text-2xl font-bold text-gray-900">
-          Học phí của tôi
-        </Text>
-        <Text className="text-xs text-gray-500 mt-0.5">
-          Quản lý các khoản học phí và lịch sử thanh toán
-        </Text>
-
-        <View className="mt-4">
-          <RoleHero
-            eyebrow="Học phí chưa nộp"
-            title={formatPrice(outstandingAmount)}
-            description="Theo dõi hóa đơn và giao dịch thuộc tài khoản của bạn."
-          />
-        </View>
-        {/* Main Tabs Segment */}
-        <View className="mt-3 flex-row rounded-xl bg-gray-100 p-1">
-          <TouchableOpacity
-            onPress={() => setTab("INVOICES")}
-            className={`flex-1 py-2 rounded-lg items-center ${
-              tab === "INVOICES" ? "bg-white shadow-sm" : "bg-transparent"
-            }`}
-          >
-            <Text
-              className={`text-xs font-bold ${
-                tab === "INVOICES" ? "text-fpt-orange" : "text-gray-600"
-              }`}
-            >
-              Hóa đơn học phí ({unpaidInvoices.length})
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => setTab("PAYMENTS")}
-            className={`flex-1 py-2 rounded-lg items-center ${
-              tab === "PAYMENTS" ? "bg-white shadow-sm" : "bg-transparent"
-            }`}
-          >
-            <Text
-              className={`text-xs font-bold ${
-                tab === "PAYMENTS" ? "text-fpt-orange" : "text-gray-600"
-              }`}
-            >
-              Lịch sử thanh toán ({payments.length})
-            </Text>
-          </TouchableOpacity>
-        </View>
-
+      <View className="w-full max-w-[700px] self-center px-4 pt-4">
+        <Text accessibilityRole="header" className="mb-3 text-[28px] font-bold leading-9 text-slate-900">Học phí</Text>
+        <FptSegmentedControl value={tab} onChange={setTab} options={[
+          { value: "INVOICES", label: `Hóa đơn (${unpaidInvoices.length})` },
+          { value: "PAYMENTS", label: `Lịch sử (${payments.length})` },
+        ]} />
         {tab === "INVOICES" ? (
-          <View className="mt-3">
+          <>
+            <View className="mb-3 flex-row items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-3">
+              <Text className="flex-1 text-sm font-semibold text-slate-700">Học phí còn phải nộp</Text>
+              <Text className="shrink text-right text-lg font-bold text-fpt-blue">{loading ? '—' : formatPrice(outstandingAmount)}</Text>
+            </View>
             <FptInput
-              placeholder="Tìm mã hóa đơn, khóa học hoặc lớp…"
+              placeholder="Tìm hóa đơn, khóa học hoặc lớp"
+              icon={<Ionicons name="search-outline" size={18} color="#64748B" />}
               value={search}
               onChangeText={setSearch}
+              containerClassName="mb-0"
             />
-          </View>
+          </>
         ) : null}
       </View>
 

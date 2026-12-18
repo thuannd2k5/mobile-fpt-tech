@@ -8,3 +8,4 @@ export * from './FptEmptyState';
 export * from './FptTimePicker';
 export * from './FptWeekdayPicker';
 export * from './FptDatePicker';
+export * from './FptSegmentedControl';

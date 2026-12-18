@@ -32,7 +32,7 @@ export function RoleScreen({
             <ScrollView
                 automaticallyAdjustKeyboardInsets
                 keyboardShouldPersistTaps="handled"
-                contentContainerStyle={{ padding: 20, paddingBottom: 36 }}
+                contentContainerStyle={{ width: '100%', maxWidth: 700, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 14, paddingBottom: 36 }}
                 refreshControl={
                     onRefresh ? (
                         <RefreshControl
@@ -43,7 +43,7 @@ export function RoleScreen({
                     ) : undefined
                 }
             >
-                <View className="mb-6 flex-row items-center justify-between">
+                <View className="mb-5 flex-row items-center justify-between">
                     <View className="flex-1 pr-3">
                         <Text className="text-sm font-extrabold tracking-widest text-fpt-orange">
                             FPT EDUCATION
@@ -55,18 +55,18 @@ export function RoleScreen({
                     <TouchableOpacity
                         accessibilityRole="button"
                         accessibilityLabel="Thông báo"
-                        className="mr-2 min-h-[44px] min-w-[44px] items-center justify-center rounded-2xl bg-white"
+                        className="mr-2 h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white"
                         onPress={() => router.push('/(common)/notifications')}
                     >
                         <Ionicons name="notifications-outline" size={22} color="#0050B3" />
                     </TouchableOpacity>
-                    <FptLogoutButton />
+                    <FptLogoutButton compact />
                 </View>
-                <Text className="text-2xl font-bold text-slate-900">
+                <Text accessibilityRole="header" className="text-[28px] font-bold leading-9 text-slate-900">
                     {title}
                 </Text>
                 {subtitle ? (
-                    <Text className="mb-5 mt-2 text-sm leading-6 text-slate-500">
+                    <Text className="mb-4 mt-1 text-sm leading-6 text-slate-600">
                         {subtitle}
                     </Text>
                 ) : (
@@ -116,7 +116,7 @@ export function RoleSection({
     return (
         <View className="mb-5">
             <View className="mb-3 flex-row items-center justify-between">
-                <Text className="flex-1 text-base font-bold text-slate-900">
+                <Text accessibilityRole="header" className="flex-1 text-base font-bold text-slate-900">
                     {title}
                 </Text>
                 {action}

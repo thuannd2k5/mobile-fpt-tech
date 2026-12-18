@@ -16,7 +16,6 @@ import {
   IRoom,
 } from "@/types/backend";
 import {
-  RoleHero,
   RoleScreen,
   RoleSection,
   RoleTile,
@@ -26,9 +25,10 @@ import { FptEmptyState } from "@/components/common/FptEmptyState";
 import FptErrorBanner from "@/components/common/FptErrorBanner";
 import { FptInput } from "@/components/common/FptInput";
 import { FptTimePicker } from "@/components/common/FptTimePicker";
-import { FptWeekdayPicker, formatWeekdaysLabel } from "@/components/common/FptWeekdayPicker";
-import { FptDatePicker, formatDateVi } from "@/components/common/FptDatePicker";
+import { FptWeekdayPicker } from "@/components/common/FptWeekdayPicker";
+import { FptDatePicker } from "@/components/common/FptDatePicker";
 import ClassAcademicPanel from "@/features/academic/ClassAcademicPanel";
+import { ClassOverview } from "@/features/academic/ClassOverview";
 import { FptLoading } from "@/components/common/FptLoading";
 import { ManagerChoice } from "@/features/manager/ManagerChoice";
 import { useAppSelector } from "@/redux/hooks";
@@ -376,12 +376,8 @@ export default function ManagerClasses() {
   return (
     <RoleScreen
       eyebrow="Quản lý đào tạo"
-      title={selected ? selected.class_name || "Thông tin lớp" : "Lớp học"}
-      subtitle={
-        selected
-          ? "Thông tin lớp và người phụ trách"
-          : "Tổ chức lớp và phân công giảng viên"
-      }
+      title={selected ? "Chi tiết lớp học" : "Lớp học"}
+      subtitle={selected ? undefined : "Tổ chức lớp và phân công giảng viên"}
       refreshing={loading || saving}
       onRefresh={() => {
         if (!saving) {
@@ -397,7 +393,7 @@ export default function ManagerClasses() {
             variant="ghost"
             disabled={saving}
             onPress={closeDetails}
-            className="mb-4"
+            className="mb-3 self-start"
           />
           {formError ? (
             <Text
@@ -407,11 +403,7 @@ export default function ManagerClasses() {
               {formError}
             </Text>
           ) : null}
-          <RoleHero
-            eyebrow="Class management"
-            title={selected.class_name || "Lớp học"}
-            description={`${selected.status || "OPEN"} · ${selected.room || "Chưa có phòng"}`}
-          />
+          <ClassOverview classroom={selected} />
           {isEditing && draft ? (
             <RoleSection title="Chỉnh sửa lớp học">
               {loadingOptions ? (
@@ -609,76 +601,20 @@ export default function ManagerClasses() {
             </RoleSection>
           ) : (
             <>
-              <RoleSection title="Thông tin lớp học">
-                <RoleTile
-                  title="Khóa học"
-                  subtitle={selected.course_id?.name || "Chưa có thông tin"}
-                  icon="book-outline"
-                />
-                <RoleTile
-                  title="Giảng viên"
-                  subtitle={selected.teacher_id?.name || "Chưa phân công"}
-                  icon="person-outline"
-                />
-                {selected.teacher_id?.email ? (
-                  <RoleTile
-                    title="Email giảng viên"
-                    subtitle={selected.teacher_id.email}
-                    icon="mail-outline"
-                  />
-                ) : null}
-                <RoleTile
-                  title="Phòng học"
-                  subtitle={selected.room || "Chưa cập nhật"}
-                  icon="location-outline"
-                />
-                <RoleTile
-                  title="Khung giờ"
-                  subtitle={`${selected.start_time || "—"} – ${selected.end_time || "—"}`}
-                  icon="time-outline"
-                />
-                <RoleTile
-                  title="Lịch học trong tuần"
-                  subtitle={formatWeekdaysLabel(selected.days_of_week)}
-                  icon="calendar-outline"
-                />
-                <RoleTile
-                  title="Thời gian khóa học"
-                  subtitle={
-                    selected.start_date || selected.end_date
-                      ? `${formatDateVi(selected.start_date) || "—"} → ${formatDateVi(selected.end_date) || "—"}`
-                      : "Chưa thiết lập ngày"
-                  }
-                  icon="calendar-number-outline"
-                />
-                <RoleTile
-                  title="Sĩ số tối đa"
-                  subtitle={String(selected.max_student ?? "Chưa cập nhật")}
-                  icon="people-outline"
-                />
-                <RoleTile
-                  title="Trạng thái"
-                  subtitle={
-                    statuses.find((item) => item.value === selected.status)
-                      ?.label ||
-                    selected.status ||
-                    "Chưa cập nhật"
-                  }
-                  icon="information-circle-outline"
-                />
-              </RoleSection>
+              <View className="mb-4 rounded-2xl border border-slate-200 bg-white p-4">
+                <Text className="mb-1 text-xs font-semibold text-slate-500">Khóa học</Text>
+                <Text className="text-sm font-semibold text-slate-900">{selected.course_id?.name || "Chưa cập nhật"}</Text>
+                <Text className="mb-1 mt-3 text-xs font-semibold text-slate-500">Giảng viên</Text>
+                <Text className="text-sm font-semibold text-slate-900">{selected.teacher_id?.name || "Chưa phân công"}</Text>
+                {selected.teacher_id?.email ? <Text className="mt-0.5 text-xs text-slate-600">{selected.teacher_id.email}</Text> : null}
+                {canEdit ? <FptButton title="Sửa thông tin lớp" variant="ghost" size="sm"
+                  className="mt-1 self-start" disabled={saving || loadingOptions} onPress={() => void beginEdit()} /> : null}
+              </View>
               {selected._id ? <ClassAcademicPanel key={selected._id} id={selected._id} mode="manager"
                 canManage={canEdit && !["CANCELLED", "COMPLETED"].includes(selected.status || "")}
                 firstDate={selected.start_date} lastDate={selected.end_date} /> : null}
               {canEdit ? (
                 <>
-                  <FptButton
-                    title="Chỉnh sửa lớp học"
-                    variant="outline"
-                    className="mb-3"
-                    disabled={saving || loadingOptions}
-                    onPress={() => void beginEdit()}
-                  />
                   <FptButton
                     title={
                       selected.status === "CANCELLED"
@@ -702,11 +638,6 @@ export default function ManagerClasses() {
         </>
       ) : (
         <>
-          <RoleHero
-            eyebrow="Class management"
-            title="Quản lý lớp học"
-            description="Xem, thêm, chỉnh sửa và đóng/mở lớp học."
-          />
           {canCreate ? (
             <FptButton
               title="Tạo lớp học"

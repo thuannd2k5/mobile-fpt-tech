@@ -2,6 +2,7 @@ import FptTabs from "@/components/common/FptTabs";
 export default function StudentTabs() {
   return (
     <FptTabs
+      hidden={["chat"]}
       items={[
         {
           name: "index",
@@ -26,12 +27,6 @@ export default function StudentTabs() {
           title: "Học phí",
           icon: "receipt-outline",
           activeIcon: "receipt",
-        },
-        {
-          name: "chat",
-          title: "Tin nhắn",
-          icon: "chatbubbles-outline",
-          activeIcon: "chatbubbles",
         },
         {
           name: "profile",

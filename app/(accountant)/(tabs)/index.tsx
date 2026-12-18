@@ -3,7 +3,7 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAppSelector } from '@/redux/hooks';
 import { canUse } from '@/utils/permissions';
-import { RoleHero, RoleScreen, RoleSection, RoleStat, RoleTile } from '@/components/common/RoleScreen';
+import { RoleScreen, RoleSection, RoleStat, RoleTile } from '@/components/common/RoleScreen';
 import { FptButton } from '@/components/common/FptButton';
 import FptErrorBanner from '@/components/common/FptErrorBanner';
 import {
@@ -64,20 +64,20 @@ export default function FinanceScreen() {
         .slice(0, 5);
     const overdueInvoices = invoices.filter((invoice) => invoiceIsOverdue(invoice));
     const overdueAmount = overdueInvoices.reduce((total, invoice) => total + invoiceOutstanding(invoice), 0);
-    return <RoleScreen title="Điều hành tài chính" subtitle="Kiểm soát hóa đơn và chứng từ thu học phí" eyebrow="Kế toán" refreshing={loading} onRefresh={() => void refresh()}>
-        <RoleHero eyebrow="Financial operations" title="Tổng quan kế toán" description="Theo dõi tiền đã thu, công nợ còn lại và các yêu cầu đang chờ duyệt." />
+    return <RoleScreen title="Tổng quan tài chính" eyebrow="Kế toán" refreshing={loading} onRefresh={() => void refresh()}>
         {error ? <FptErrorBanner message={error} onRetry={() => void refresh()} /> : loading ? <ActivityIndicator color="#F26522" /> : <>
             <View className="flex-row">
                 <RoleStat label="Tổng hóa đơn" value={readInvoices ? invoices.length : '—'} />
                 <RoleStat label="Giao dịch chờ duyệt" value={readPayments ? pendingPayments : '—'} />
             </View>
+            {pendingPayments > 0 && readPayments ? <FptButton title={`Xem ${pendingPayments} yêu cầu chờ duyệt`} variant="secondary"
+                className="mb-5" onPress={() => router.push('/(accountant)/(tabs)/payments')} /> : null}
             {readInvoices ? <RoleSection title="Tình hình học phí">
                 <RoleTile title={money(totals.settled)} subtitle="Tiền đã được kế toán xác nhận" icon="cash-outline" />
                 <RoleTile title={money(totals.outstanding)} subtitle={`${totals.unpaidCount} hóa đơn còn công nợ`} icon="time-outline" />
                 <RoleTile title={collectionRate} subtitle={`${totals.partialCount} hóa đơn đã nộp một phần`} icon="pie-chart-outline" />
                 <RoleTile title={`${overdueInvoices.length} hóa đơn quá hạn`} subtitle={`${money(overdueAmount)} công nợ quá hạn`} icon="alert-circle-outline" onPress={() => router.push('/(accountant)/(tabs)/invoices')} />
             </RoleSection> : null}
-            {pendingPayments > 0 && readPayments ? <FptButton title={`Duyệt ${pendingPayments} yêu cầu thanh toán`} className="mb-5" onPress={() => router.push('/(accountant)/(tabs)/payments')} /> : null}
             {readInvoices ? <RoleSection title="Học viên còn công nợ">
                 {debtors.length ? debtors.map((invoice) => {
                     const enrollment = invoiceEnrollment(invoice, enrollments);

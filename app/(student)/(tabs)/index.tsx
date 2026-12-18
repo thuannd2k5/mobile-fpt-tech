@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useAppSelector } from "@/redux/hooks";
 import { callFetchMyEnrollments, callFetchMyInvoices } from "@/api";
 import { IPortalEnrollment, IPortalInvoice } from "@/types/backend";
 import {
   RoleScreen,
-  RoleHero,
   RoleSection,
   RoleTile,
   RoleStat,
@@ -22,6 +22,13 @@ import {
   getEnrollmentIdFromInvoice,
   isEnrollmentScheduleVisible,
 } from "@/utils/enrollments";
+
+const shortcuts = [
+  { label: "Lịch học", icon: "calendar-outline", href: "/(student)/(tabs)/schedule" },
+  { label: "Học phí", icon: "receipt-outline", href: "/(student)/(tabs)/invoices" },
+  { label: "Tin nhắn", icon: "chatbubbles-outline", href: "/(common)/chat" },
+] as const;
+
 export default function StudentHome() {
   const router = useRouter();
   const { user } = useAppSelector((s) => s.account);
@@ -37,8 +44,8 @@ export default function StudentHome() {
         callFetchMyEnrollments(),
         callFetchMyInvoices(),
       ]);
-      setEnrollments(a.status === "fulfilled" ? a.value.data || [] : []);
-      setInvoices(b.status === "fulfilled" ? b.value.data || [] : []);
+      setEnrollments(a.status === "fulfilled" && Array.isArray(a.value.data) ? a.value.data : []);
+      setInvoices(b.status === "fulfilled" && Array.isArray(b.value.data) ? b.value.data : []);
       if (a.status === "rejected" || b.status === "rejected")
         setError("Chưa tải được đầy đủ lớp học và học phí. Vui lòng thử lại.");
     } finally {
@@ -59,17 +66,12 @@ export default function StudentHome() {
   );
   return (
     <RoleScreen
-      eyebrow="Học viên · Hành trình học tập"
-      title="Hành trình học tập"
-      subtitle={"Chào " + (user.name || "bạn") + ", cùng tiến bộ mỗi ngày."}
+      eyebrow="Học viên"
+      title="Học tập"
+      subtitle={user.name ? "Chào " + user.name : undefined}
       refreshing={busy}
       onRefresh={() => void load()}
     >
-      <RoleHero
-        eyebrow="LEARNING JOURNEY"
-        title={"Học điều mới.\nTiến gần hơn đến mục tiêu."}
-        description="Theo dõi lớp đã ghi danh và học phí của riêng bạn."
-      />
       {error ? (
         <FptErrorBanner message={error} onRetry={() => void load()} />
       ) : null}
@@ -80,7 +82,7 @@ export default function StudentHome() {
           value={active.length}
         />
         <RoleStat
-          label="Học phí chưa hoàn tất"
+          label="Hóa đơn còn mở"
           value={
             invoices.filter(
               (invoice) =>
@@ -91,16 +93,17 @@ export default function StudentHome() {
           }
         />
       </View>
+      <View className="mb-5 flex-row gap-2">
+        {shortcuts.map(item => (
+          <Pressable key={item.href} accessibilityRole="button" onPress={() => router.push(item.href)}
+            className="min-h-[72px] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-blue-100 bg-blue-50 p-2 active:bg-blue-100">
+            <Ionicons name={item.icon} size={20} color="#0050B3" />
+            <Text className="text-center text-xs font-semibold text-fpt-blue">{item.label}</Text>
+          </Pressable>
+        ))}
+      </View>
       <RoleSection
-        title="Lịch học"
-        action={
-          <FptButton
-            title="Xem lịch"
-            size="sm"
-            variant="ghost"
-            onPress={() => router.push("/(student)/(tabs)/schedule")}
-          />
-        }
+        title="Lớp đang học"
       >
         {active.slice(0, 4).map((e) => (
           <RoleTile
@@ -109,13 +112,7 @@ export default function StudentHome() {
             title={
               e.class_id?.course_id?.name || e.class_id?.class_name || "Lớp học"
             }
-            subtitle={
-              (e.class_id?.class_name || "") +
-              " · " +
-              (e.class_id?.start_time || "Chưa xếp giờ") +
-              " – " +
-              (e.class_id?.end_time || "")
-            }
+            subtitle={[e.class_id?.class_name, e.class_id?.room ? "Phòng " + e.class_id.room : undefined].filter(Boolean).join(" · ")}
             trailing={<FptBadge status={e.status} size="sm" />}
             onPress={() =>
               e.class_id?._id &&
@@ -134,14 +131,6 @@ export default function StudentHome() {
         title="Đăng ký khóa học"
         onPress={() => router.push("/(student)/(tabs)/courses")}
       />
-      <View className="mt-4">
-        <RoleTile
-          icon="receipt-outline"
-          title="Học phí của tôi"
-          subtitle="Hóa đơn và lịch sử thanh toán"
-          onPress={() => router.push("/(student)/(tabs)/invoices")}
-        />
-      </View>
     </RoleScreen>
   );
 }
