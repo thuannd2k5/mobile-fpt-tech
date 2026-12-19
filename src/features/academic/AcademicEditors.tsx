@@ -2,9 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import dayjs from 'dayjs';
 import { FptButton, FptDatePicker, FptHeader, FptInput, FptTimePicker, formatDateVi } from '@/components/common';
 import FptErrorBanner from '@/components/common/FptErrorBanner';
-import type { AttendanceEntry, AttendanceStatus, ClassSession, Grade, GradeDraft, SessionChange } from '@/api/academic';
+import { fetchMakeupOptions } from '@/api/academic';
+import type { AttendanceEntry, AttendanceStatus, ClassSession, Grade, GradeDraft, MakeupOption, SessionChange } from '@/api/academic';
+import { workflowError } from '@/api/response';
 import type { IPortalEnrollment, IRoom } from '@/types/backend';
 import { ManagerChoice } from '@/features/manager/ManagerChoice';
 import { scheduleDayLabel } from './ScheduleWeek';
@@ -158,7 +161,8 @@ export function GradeEditor({ grade, name, saving, cancel, error: serverError, s
     );
 }
 
-export function SessionEditor({ session, rooms, saving, cancel, error, loadingRooms, save }: EditorState & {
+export function SessionEditor({ classId, session, rooms, saving, cancel, error, loadingRooms, save }: EditorState & {
+    classId: string;
     session: ClassSession;
     rooms: IRoom[];
     loadingRooms: boolean;
@@ -170,7 +174,22 @@ export function SessionEditor({ session, rooms, saving, cancel, error, loadingRo
     const [room, setRoom] = useState(session.room);
     const [note, setNote] = useState(session.note);
     const [cancelled, setCancelled] = useState(session.cancelled);
+    const [options, setOptions] = useState<MakeupOption[]>();
+    const [loadingOptions, setLoadingOptions] = useState(false);
+    const [suggestionError, setSuggestionError] = useState('');
     const valid = cancelled || (!!date && !!room && !!start && end > start);
+
+    const suggest = async () => {
+        setLoadingOptions(true);
+        setSuggestionError('');
+        setOptions(undefined);
+        const today = dayjs().format('YYYY-MM-DD');
+        const from = date && date >= today ? date : today;
+        try {
+            setOptions(await fetchMakeupOptions(classId, session.original_date, { from, to: dayjs(from).add(14, 'day').format('YYYY-MM-DD') }));
+        } catch (err) { setSuggestionError(workflowError(err, 'Không thể đề xuất lịch học bù.')); }
+        finally { setLoadingOptions(false); }
+    };
     return (
         <EditorDialog title="Điều chỉnh buổi học" subtitle={`Lịch gốc: ${formatDateVi(session.original_date)}`}
             saving={saving} cancel={cancel} error={error} submitLabel={cancelled ? 'Lưu trạng thái hủy' : 'Lưu thay đổi'}
@@ -185,6 +204,21 @@ export function SessionEditor({ session, rooms, saving, cancel, error, loadingRo
                 <Switch accessibilityLabel="Hủy buổi học" value={cancelled} onValueChange={setCancelled}
                     disabled={saving} trackColor={{ true: '#B91C1C', false: '#CBD5E1' }} />
             </View>
+            <FptButton title="Gợi ý lịch học bù" variant="outline" loading={loadingOptions}
+                className="mb-3" disabled={saving} onPress={() => void suggest()} />
+            {suggestionError ? <FptErrorBanner message={suggestionError} /> : null}
+            {options?.length === 0 ? <Text className="mb-3 text-sm text-slate-700">Chưa có khung giờ phù hợp trong 15 ngày kể từ ngày đã chọn.</Text> : null}
+            {options?.map((item) => {
+                const selected = !cancelled && date === item.date && start === item.start_time && room === item.room;
+                return <Pressable key={`${item.date}/${item.start_time}`} accessibilityRole="button" accessibilityState={{ selected }}
+                    disabled={saving} className={`mb-2 rounded-xl border p-3 ${selected ? 'border-fpt-orange bg-orange-50' : 'border-slate-200 bg-white'}`}
+                    onPress={() => {
+                        setDate(item.date); setStart(item.start_time); setEnd(item.end_time); setRoom(item.room); setCancelled(false);
+                    }}>
+                    <Text className="text-sm font-bold text-slate-900">{formatDateVi(item.date)} · {item.start_time}–{item.end_time} · Phòng {item.room}</Text>
+                    <Text className="mt-1 text-xs text-slate-600">{item.conflicts} học viên trùng lịch · {item.teacher_available ? 'Giảng viên báo rảnh' : 'Chưa xác nhận lịch rảnh'}</Text>
+                </Pressable>;
+            })}
             <View className="rounded-2xl border border-slate-200 bg-white p-4">
                 {!cancelled ? <>
                     <FptDatePicker label="Ngày học" value={date} onChange={setDate} disabled={saving} />

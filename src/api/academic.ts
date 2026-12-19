@@ -22,6 +22,10 @@ export type GradeDraft = { midterm: number | null; final: number | null; note: s
 export type Grade = GradeDraft & { enrollment_id: string };
 export type ClassAcademicData = { sessions: ClassSession[]; grades: Grade[] };
 export type SessionChange = Pick<ClassSession, 'date' | 'start_time' | 'end_time' | 'room' | 'cancelled' | 'note' | 'revision'>;
+export type MakeupOption = Pick<ClassSession, 'date' | 'start_time' | 'end_time' | 'room'> & {
+    conflicts: number;
+    teacher_available: boolean;
+};
 
 export const fetchMySchedule = async (params: ScheduleRange) =>
     responseData(await axios.get<unknown, IBackendRes<ScheduledClass[]>>('/academic/my-schedule', { params }));
@@ -31,6 +35,9 @@ export const fetchClassAcademicData = async (id: string, params: ScheduleRange) 
 
 export const changeClassSession = async (id: string, date: string, change: SessionChange) =>
     responseData(await axios.patch<unknown, IBackendRes<ClassSession>>(`/academic/classes/${id}/sessions/${date}`, change));
+
+export const fetchMakeupOptions = async (id: string, date: string, params: ScheduleRange) =>
+    responseData(await axios.get<unknown, IBackendRes<MakeupOption[]>>(`/academic/classes/${id}/sessions/${date}/makeup-options`, { params }));
 
 export const saveClassAttendance = async (id: string, date: string, revision: number, entries: AttendanceEntry[]) =>
     responseData(await axios.patch<unknown, IBackendRes<ClassSession>>(`/academic/classes/${id}/sessions/${date}/attendance`, { revision, entries }));

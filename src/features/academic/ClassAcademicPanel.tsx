@@ -120,7 +120,7 @@ export default function ClassAcademicPanel({ id, mode, learners = [], canManage 
                     {loading ? <FptLoading fullScreen={false} /> : !loadError && data?.sessions.length ? data.sessions.map(session => {
                         const canEdit = mode === 'teacher'
                             ? !session.cancelled && session.date <= today && eligible.length > 0
-                            : mode === 'manager' && canManage && session.date >= today;
+                            : mode === 'manager' && canManage && (session.cancelled || session.date >= today);
                         const marked = session.attendance?.length ?? 0;
                         const detail = session.myAttendance ? `Điểm danh: ${attendanceLabels[session.myAttendance]}`
                             : mode === 'teacher' && marked ? `Đã điểm danh ${marked} học viên` : undefined;
@@ -149,7 +149,7 @@ export default function ClassAcademicPanel({ id, mode, learners = [], canManage 
                     save={entries => void mutate(() => saveClassAttendance(id, activeSession.original_date, activeSession.revision, entries), 'Đã lưu điểm danh.')} />
             ) : null}
             {activeSession && mode === 'manager' ? (
-                <SessionEditor session={activeSession} rooms={rooms} loadingRooms={loadingRooms} saving={saving} error={editorError || roomError}
+                <SessionEditor classId={id} session={activeSession} rooms={rooms} loadingRooms={loadingRooms} saving={saving} error={editorError || roomError}
                     cancel={closeEditor} save={change => void mutate(() => changeClassSession(id, activeSession.original_date, change), 'Đã cập nhật buổi học.')} />
             ) : null}
             {currentLearner ? (
