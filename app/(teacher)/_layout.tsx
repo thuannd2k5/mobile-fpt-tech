@@ -6,6 +6,7 @@ export default function TeacherLayout() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="class-detail/[id]" options={{ presentation: 'card' }} />
             <Stack.Screen name="learner-support/[id]" />
+            <Stack.Screen name="skills/[id]" />
         </Stack>
     );
 }

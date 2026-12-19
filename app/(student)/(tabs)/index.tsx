@@ -135,6 +135,8 @@ export default function StudentHome() {
         onPress={() => router.push("/(common)/consultations")} />
       <FptButton title="Chuyển lớp" variant="outline" className="mt-2"
         onPress={() => router.push("/(common)/class-transfers")} />
+      <FptButton title="Hồ sơ năng lực" variant="outline" className="mt-2"
+        onPress={() => router.push("/(student)/skills")} />
     </RoleScreen>
   );
 }
