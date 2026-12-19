@@ -5,6 +5,7 @@ export default function TeacherLayout() {
         <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="class-detail/[id]" options={{ presentation: 'card' }} />
+            <Stack.Screen name="learner-support/[id]" />
         </Stack>
     );
 }

@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Text, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { callFetchClassroomById, callFetchMyStudents } from '@/api';
 import type { IClassroom, IPortalEnrollment } from '@/types/backend';
-import { FptBadge, FptEmptyState, FptHeader, FptLoading } from '@/components/common';
+import { FptBadge, FptButton, FptEmptyState, FptHeader, FptLoading } from '@/components/common';
 import FptErrorBanner from '@/components/common/FptErrorBanner';
 import ClassAcademicPanel from '@/features/academic/ClassAcademicPanel';
 import { ClassOverview } from '@/features/academic/ClassOverview';
 
 export default function TeacherClassDetailScreen() {
     const { id, date } = useLocalSearchParams<{ id: string; date?: string }>();
+    const router = useRouter();
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(true);
     const [classroom, setClassroom] = useState<IClassroom | null>(null);
@@ -43,6 +44,8 @@ export default function TeacherClassDetailScreen() {
                     {error ? <FptErrorBanner message={error} onRetry={() => void load()} /> : null}
                     {loading ? <FptLoading fullScreen={false} message="Đang tải lớp học…" /> : classroom ? <>
                         <ClassOverview classroom={classroom} studentCount={students.length} />
+                        <FptButton title="Học viên cần hỗ trợ" variant="outline" className="mb-3"
+                            onPress={() => router.push({ pathname: '/(teacher)/learner-support/[id]', params: { id } })} />
                         <ClassAcademicPanel key={id + (date || '')} id={id} mode="teacher" selectedDate={date} learners={students}
                             firstDate={classroom.start_date} lastDate={classroom.end_date} roster={<Roster students={students} />} />
                     </> : !error ? <FptEmptyState title="Không tìm thấy lớp học" icon="school-outline" /> : null}
