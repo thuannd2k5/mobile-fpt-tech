@@ -159,6 +159,7 @@ export interface ILead {
   consultant_id?: string | IUserSummary;
   status?: "NEW" | "CONTACTED" | "ENROLLED" | "CANCELLED" | string;
   enrollment_id?: string;
+  preferred_class_id?: string;
   note?: string;
   createdAt?: string;
   updatedAt?: string;

@@ -99,6 +99,7 @@ export default function CourseCatalog({
       refreshing={loading}
       onRefresh={refresh}
     >
+      <FptButton title="Tìm lớp với AI" className="mb-3" onPress={() => router.push("/(common)/course-advice")} />
       <FptButton title="Danh sách chờ của tôi" variant="outline" className="mb-3"
         onPress={() => router.push("/(common)/waitlist")} />
       {discovery || showRegistrationOptions ? (

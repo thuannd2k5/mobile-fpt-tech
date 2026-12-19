@@ -99,7 +99,10 @@ export default function ConsultantInboxScreen() {
                 {ownsSelected && !['ENROLLED', 'CANCELLED'].includes(selected.status || '') && selected._id ? (
                     <FptButton title="Chọn lớp và ghi danh" className="mb-2" variant="secondary" disabled={saving} onPress={() => {
                         setSelectedId(undefined);
-                        router.push({ pathname: '/(consultant)/enroll-lead/[id]', params: { id: selected._id!, name: selected.full_name || selected.name || '', course: selected.course_name || '' } });
+                        router.push({ pathname: '/(consultant)/enroll-lead/[id]', params: {
+                            id: selected._id!, name: selected.full_name || selected.name || '', course: selected.course_name || '',
+                            preferredClass: selected.preferred_class_id || '',
+                        } });
                     }} />
                 ) : null}
                 {canUpdate && ownsSelected && selected.status !== 'ENROLLED' ? <View className="mt-3 border-t border-slate-100 pt-4">

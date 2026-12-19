@@ -173,7 +173,7 @@ export const callCreateLead = (value: {
 export const callFetchLeadsForConsultants = () =>
     axios.get<any, IBackendRes<ILead[]>>('/leads/consultant-inbox');
 
-type LeadInput = Pick<ILead, 'full_name' | 'phone' | 'email' | 'course_name' | 'note'>;
+type LeadInput = Pick<ILead, 'full_name' | 'phone' | 'email' | 'course_name' | 'note' | 'preferred_class_id'>;
 export const callCreateMyLead = (value: LeadInput) =>
     axios.post<unknown, IBackendRes<ILead>>('/leads/mine', value).then(responseData);
 export const callFetchMyLeads = () =>

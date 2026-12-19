@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text, View } from 'react-native';
-import { callEnrollLead, callFetchCourse, callFetchOpenClassroomsForCourse } from '@/api';
+import { callEnrollLead, callFetchCourse } from '@/api';
+import { fetchCourseSeats } from '@/api/waitlist';
 import { responseData, workflowError } from '@/api/response';
 import { FptButton, FptEmptyState, FptLoading, formatDateVi } from '@/components/common';
 import FptErrorBanner from '@/components/common/FptErrorBanner';
@@ -11,7 +12,7 @@ import type { IClassroom, ICourse } from '@/types/backend';
 
 export default function EnrollLeadScreen() {
     const router = useRouter();
-    const { id, name, course } = useLocalSearchParams<{ id: string; name?: string; course?: string }>();
+    const { id, name, course, preferredClass } = useLocalSearchParams<{ id: string; name?: string; course?: string; preferredClass?: string }>();
     const [courses, setCourses] = useState<ICourse[]>([]);
     const [courseId, setCourseId] = useState('');
     const [classrooms, setClassrooms] = useState<IClassroom[]>([]);
@@ -39,12 +40,14 @@ export default function EnrollLeadScreen() {
         let active = true;
         setLoadingClasses(true);
         setError('');
-        void callFetchOpenClassroomsForCourse(courseId).then(responseData).then(response => {
-            if (active) setClassrooms(response);
+        void fetchCourseSeats(courseId).then(response => {
+            if (!active) return;
+            setClassrooms(response.filter(row => row.status === 'OPEN'));
+            if (response.some(row => row._id === preferredClass && row.status === 'OPEN')) setClassId(preferredClass || '');
         }).catch(reason => { if (active) setError(workflowError(reason, 'Không tải được lớp đang mở.')); })
             .finally(() => { if (active) setLoadingClasses(false); });
         return () => { active = false; };
-    }, [courseId]);
+    }, [courseId, preferredClass]);
 
     const enroll = async () => {
         if (!classId || saving) return;

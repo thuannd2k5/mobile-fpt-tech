@@ -24,7 +24,7 @@ import {
 import FptErrorBanner from "@/components/common/FptErrorBanner";
 
 export default function CourseDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, classId } = useLocalSearchParams<{ id: string; classId?: string }>();
   const router = useRouter();
   const dispatch = useAppDispatch();
   const [enrolled, setEnrolled] = useState(false);
@@ -64,7 +64,7 @@ export default function CourseDetailScreen() {
       ) {
         const rows = classesRes.value;
         setOpenClasses(rows);
-        setSelectedClassId((current) => rows.some((row) => row._id === current) ? current :
+        setSelectedClassId((current) => rows.some((row) => row._id === (current || classId)) ? (current || classId || '') :
           (rows.find((row) => row.status === "OPEN") || rows[0])?._id || "");
       }
     } catch {
@@ -74,7 +74,7 @@ export default function CourseDetailScreen() {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, classId]);
 
   useFocusEffect(useCallback(() => { void loadData(); }, [loadData]));
 
