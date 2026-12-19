@@ -12,6 +12,7 @@ export default function CommonLayout() {
             <Stack.Screen name="waitlist" />
             <Stack.Screen name="course-advice" />
             <Stack.Screen name="class-transfers" />
+            <Stack.Screen name="policy-help" />
         </Stack>
     );
 }

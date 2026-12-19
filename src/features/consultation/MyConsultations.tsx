@@ -12,13 +12,13 @@ import type { ILead } from '@/types/backend';
 export default function MyConsultations() {
     const router = useRouter();
     const segments = useSegments();
-    const { course: initialCourse, classId, className, context } = useLocalSearchParams<{
-        course?: string; classId?: string; className?: string; context?: string;
+    const { course: initialCourse, classId, className, context, contextLabel } = useLocalSearchParams<{
+        course?: string; classId?: string; className?: string; context?: string; contextLabel?: string;
     }>();
     const user = useAppSelector(state => state.account.user);
     const [phone, setPhone] = useState(user.phone || '');
     const [course, setCourse] = useState(initialCourse || '');
-    const [note, setNote] = useState(context ? `Nhu cầu học: ${context}` : '');
+    const [note, setNote] = useState(context ? `${contextLabel || 'Nhu cầu học'}: ${context}` : '');
     const [preferredClass, setPreferredClass] = useState(classId || '');
     const [requests, setRequests] = useState<ILead[]>([]);
     const [busy, setBusy] = useState(false);
@@ -60,6 +60,8 @@ export default function MyConsultations() {
     return (
         <RoleScreen eyebrow="Tuyển sinh" title="Tư vấn khóa học" refreshing={loading} onRefresh={() => void refresh()}>
             {segments[0] === '(common)' ? <FptButton title="Quay lại" variant="ghost" onPress={() => router.back()} /> : null}
+            {!contextLabel ? <FptButton title="Hỏi đáp quy chế" variant="outline" className="mb-4"
+                onPress={() => router.push('/(common)/policy-help')} /> : null}
             {error ? <FptErrorBanner message={error} /> : null}
             <RoleSection title="Yêu cầu của bạn">
                 {requests.map(item => <RoleTile key={item._id} title={item.course_name || 'Yêu cầu tư vấn'}

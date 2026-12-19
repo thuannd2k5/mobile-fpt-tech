@@ -22,7 +22,7 @@ import {
     callFetchRooms,
     callFetchUsers,
 } from '@/api';
-import { FptEmptyState, FptLoading } from '@/components/common';
+import { FptButton, FptEmptyState, FptLoading } from '@/components/common';
 
 type AdminModule =
     | 'users'
@@ -229,6 +229,7 @@ export default function AdminDashboardScreen() {
                     </TouchableOpacity>
                 </View>
 
+                <FptButton title="Quản lý quy chế đào tạo" className="mt-4" variant="outline" onPress={() => router.push('/admin/policies')} />
                 <View className="mt-4 flex-row flex-wrap justify-between">
                     {visibleModules.map((module) => (
                         <TouchableOpacity
