@@ -133,6 +133,8 @@ export default function StudentHome() {
       />
       <FptButton title="Yêu cầu tư vấn của tôi" variant="ghost" className="mt-2"
         onPress={() => router.push("/(common)/consultations")} />
+      <FptButton title="Chuyển lớp" variant="outline" className="mt-2"
+        onPress={() => router.push("/(common)/class-transfers")} />
     </RoleScreen>
   );
 }

@@ -92,6 +92,8 @@ export default function FinanceScreen() {
             </RoleSection> : null}
         </>}
         <RoleSection title="Quản lý chứng từ">
+            {canUse(permissions, 'PATCH', '/api/v1/invoices/:id') ?
+                <RoleTile title="Học phí khi chuyển lớp" icon="swap-horizontal-outline" onPress={() => router.push('/(common)/class-transfers')} /> : null}
             {readInvoices ? <RoleTile title="Hóa đơn & công nợ" subtitle="Tra cứu, lập và cập nhật hóa đơn" onPress={() => router.push('/(accountant)/(tabs)/invoices')} /> : null}
             {readPayments ? <RoleTile title="Thanh toán & phiếu thu" subtitle="Duyệt khoản nộp, ghi nhận tiền thực thu và in biên lai" icon="wallet-outline" onPress={() => router.push('/(accountant)/(tabs)/payments')} /> : null}
             {readInvoices && readPayments ? <RoleTile title="Báo cáo doanh thu" subtitle="Phân tích tiền thu theo tháng và phương thức" icon="bar-chart-outline" onPress={() => router.push('/(accountant)/(tabs)/revenue')} /> : null}

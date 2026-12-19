@@ -45,6 +45,7 @@ export default function ManagerDashboard() {
         <RoleSection title="Danh mục đào tạo">
             <RoleTile title="Lớp học" subtitle="Xếp lịch và phân công giảng viên" icon="school-outline" onPress={() => router.push('/(manager)/(tabs)/classes' as never)} />
             <RoleTile title="Danh sách chờ" subtitle="Theo dõi số học viên đang chờ và giữ chỗ" icon="time-outline" onPress={() => router.push('/(common)/waitlist')} />
+            <RoleTile title="Yêu cầu chuyển lớp" icon="swap-horizontal-outline" onPress={() => router.push('/(common)/class-transfers')} />
             <RoleTile title="Quản lý học viên" subtitle="Tra cứu hồ sơ, cập nhật thông tin và trạng thái tài khoản" icon="person-outline" onPress={() => router.push('/(manager)/(tabs)/students' as never)} />
             <RoleTile title="Quản lý giảng viên" subtitle="Tra cứu hồ sơ giảng dạy và trạng thái tài khoản" icon="people-outline" onPress={() => router.push('/(manager)/(tabs)/teachers' as never)} />
             <RoleTile title="Quản lý khóa học" subtitle="Xem, thêm, chỉnh sửa và đóng/mở khóa học" icon="book-outline" onPress={() => router.push('/(manager)/(tabs)/courses' as never)} />
