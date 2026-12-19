@@ -115,6 +115,7 @@ export default function ConsultantInboxScreen() {
             {loading ? <FptLoading /> : filtered.map((lead, index) => <RoleTile key={lead._id || index} title={lead.full_name || lead.name || 'Khách hàng'} subtitle={[lead.course_name || 'Chưa cung cấp khóa học', ownerId(lead) ? 'Được phân công cho bạn' : 'Chưa phân công'].join(' • ')} icon="person-outline" trailing={lead.status ? <FptBadge status={lead.status} size="sm" /> : undefined} onPress={lead._id ? () => open(lead) : undefined} />)}
             {!loading && !error && filtered.length === 0 ? <FptEmptyState title="Chưa có yêu cầu phù hợp" description="Chọn bộ lọc khác hoặc tạo yêu cầu tư vấn mới." icon="mail-outline" /> : null}
         </RoleSection>
+        <FptButton title="Theo dõi lớp có danh sách chờ" variant="outline" className="mb-3" onPress={() => router.push('/(common)/waitlist')} />
         <FptButton title="Tạo yêu cầu tư vấn" onPress={() => router.push('/(consultant)/create-lead' as any)} />
     </RoleScreen>;
 }

@@ -9,6 +9,7 @@ export default function CommonLayout() {
             <Stack.Screen name="notifications" />
             <Stack.Screen name="consultations" />
             <Stack.Screen name="new-chat" />
+            <Stack.Screen name="waitlist" />
         </Stack>
     );
 }

@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import { View, Text, ScrollView, TouchableOpacity, Alert } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { canRegisterForCourse } from "@/types/portal";
@@ -9,10 +9,11 @@ import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import {
   callFetchAccount,
   callFetchCourseById,
-  callFetchOpenClassroomsForCourse,
   callRegisterForCourse,
 } from "@/api";
-import { ICourse, IClassroom } from "@/types/backend";
+import { ICourse } from "@/types/backend";
+import { fetchCourseSeats, joinWaitlist, CourseSeat } from "@/api/waitlist";
+import { workflowError } from "@/api/response";
 import {
   FptHeader,
   FptButton,
@@ -35,8 +36,10 @@ export default function CourseDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [course, setCourse] = useState<ICourse | null>(null);
-  const [openClasses, setOpenClasses] = useState<IClassroom[]>([]);
+  const [openClasses, setOpenClasses] = useState<CourseSeat[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<string>("");
+  const selectedClass = openClasses.find((row) => row._id === selectedClassId);
+  const waitlistRequired = selectedClass?.status === "FULL";
 
   const loadData = useCallback(async () => {
     setLoadError("");
@@ -44,7 +47,7 @@ export default function CourseDetailScreen() {
     try {
       const [courseRes, classesRes] = await Promise.allSettled([
         callFetchCourseById(id),
-        callFetchOpenClassroomsForCourse(id),
+        fetchCourseSeats(id),
       ]);
 
       if (
@@ -57,12 +60,12 @@ export default function CourseDetailScreen() {
       }
       if (
         classesRes.status === "fulfilled" &&
-        Array.isArray(classesRes.value?.data)
+        Array.isArray(classesRes.value)
       ) {
-        setOpenClasses(classesRes.value.data);
-        if (classesRes.value.data.length > 0 && classesRes.value.data[0]._id) {
-          setSelectedClassId(classesRes.value.data[0]._id);
-        }
+        const rows = classesRes.value;
+        setOpenClasses(rows);
+        setSelectedClassId((current) => rows.some((row) => row._id === current) ? current :
+          (rows.find((row) => row.status === "OPEN") || rows[0])?._id || "");
       }
     } catch {
       setLoadError(
@@ -73,9 +76,7 @@ export default function CourseDetailScreen() {
     }
   }, [id]);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  useFocusEffect(useCallback(() => { void loadData(); }, [loadData]));
 
   const formatPrice = (val?: string | number) => {
     if (!val) return "Miễn phí";
@@ -125,6 +126,11 @@ export default function CourseDetailScreen() {
 
     setSubmitting(true);
     try {
+      if (waitlistRequired) {
+        await joinWaitlist(selectedClassId);
+        router.push("/(common)/waitlist");
+        return;
+      }
       const res = await callRegisterForCourse({
         student_id: user._id,
         class_id: selectedClassId,
@@ -142,12 +148,9 @@ export default function CourseDetailScreen() {
       } else {
         Alert.alert("Thất bại", res?.message || "Không thể đăng ký lớp học.");
       }
-    } catch (error: any) {
-      const msg =
-        error?.response?.data?.message ||
-        error?.message ||
-        "Có lỗi xảy ra trong quá trình đăng ký.";
-      setEnrollmentError(Array.isArray(msg) ? msg.join(", ") : msg);
+    } catch (error) {
+      setEnrollmentError(workflowError(error, "Có lỗi xảy ra trong quá trình đăng ký."));
+      if (!enrolled) void loadData();
     } finally {
       setSubmitting(false);
     }
@@ -260,7 +263,7 @@ export default function CourseDetailScreen() {
               Lớp học đang mở tuyển sinh
             </Text>
             <Text className="text-xs text-gray-500">
-              {openClasses.length} lớp khả dụng
+              {openClasses.length} lớp nhận đăng ký hoặc chờ
             </Text>
           </View>
 
@@ -304,6 +307,10 @@ export default function CourseDetailScreen() {
                   </View>
 
                   <View className="mt-2 space-y-1">
+                    <Text className={cls.status === "FULL" ? "text-xs font-semibold text-amber-800" : "text-xs font-semibold text-emerald-700"}>
+                      {cls.status === "FULL" ? "Đăng ký danh sách chờ" :
+                        cls.available_seats === null ? "Đang nhận ghi danh" : `Còn ${cls.available_seats} chỗ`}
+                    </Text>
                     {cls.days_of_week?.length ? (
                       <View className="flex-row items-center">
                         <Ionicons
@@ -380,7 +387,7 @@ export default function CourseDetailScreen() {
               ? "Tải lại tài khoản và xem học phí"
               : !canRegisterForCourse(user.role?.name)
                 ? "Chỉ dành cho tài khoản học viên"
-                : "Đăng ký ghi danh khóa học"
+                : waitlistRequired ? "Tham gia danh sách chờ" : "Đăng ký ghi danh khóa học"
           }
           onPress={handleEnroll}
           loading={submitting}

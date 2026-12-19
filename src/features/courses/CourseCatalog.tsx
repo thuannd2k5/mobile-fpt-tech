@@ -99,6 +99,8 @@ export default function CourseCatalog({
       refreshing={loading}
       onRefresh={refresh}
     >
+      <FptButton title="Danh sách chờ của tôi" variant="outline" className="mb-3"
+        onPress={() => router.push("/(common)/waitlist")} />
       {discovery || showRegistrationOptions ? (
         <RoleHero
           eyebrow="COURSE DISCOVERY"
