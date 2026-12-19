@@ -13,6 +13,7 @@ export default function CommonLayout() {
             <Stack.Screen name="course-advice" />
             <Stack.Screen name="class-transfers" />
             <Stack.Screen name="policy-help" />
+            <Stack.Screen name="class-quizzes/[id]" />
         </Stack>
     );
 }

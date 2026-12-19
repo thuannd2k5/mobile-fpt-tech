@@ -46,6 +46,8 @@ export default function TeacherClassDetailScreen() {
                         <ClassOverview classroom={classroom} studentCount={students.length} />
                         <FptButton title="Học viên cần hỗ trợ" variant="outline" className="mb-3"
                             onPress={() => router.push({ pathname: '/(teacher)/learner-support/[id]', params: { id } })} />
+                        <FptButton title="Bài kiểm tra của lớp" variant="outline" className="mb-3"
+                            onPress={() => router.push({ pathname: '/(common)/class-quizzes/[id]', params: { id } })} />
                         <ClassAcademicPanel key={id + (date || '')} id={id} mode="teacher" selectedDate={date} learners={students}
                             firstDate={classroom.start_date} lastDate={classroom.end_date} roster={<Roster students={students} />} />
                     </> : !error ? <FptEmptyState title="Không tìm thấy lớp học" icon="school-outline" /> : null}
