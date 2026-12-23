@@ -319,33 +319,46 @@ test("a retried 401 expires the session instead of leaving the user signed in", 
   });
 });
 
-test("bank details are absent until all receiving details are configured", () => {
-  const keys = ["BANK_ID", "BANK_NAME", "ACCOUNT_NUMBER", "ACCOUNT_NAME"].map(
-    (key) => `EXPO_PUBLIC_PAYMENT_${key}`,
-  );
-  const previous = keys.map((key) => process.env[key]);
-  try {
-    keys.forEach((key) => {
-      delete process.env[key];
-    });
-    assert.equal(loadTs("src/config/payment.ts").paymentBank, null);
-    Object.assign(process.env, {
-      EXPO_PUBLIC_PAYMENT_BANK_ID: "970000",
-      EXPO_PUBLIC_PAYMENT_BANK_NAME: "Test bank",
-      EXPO_PUBLIC_PAYMENT_ACCOUNT_NUMBER: "000000",
-      EXPO_PUBLIC_PAYMENT_ACCOUNT_NAME: "Test & School",
-    });
-    const bank = loadTs("src/config/payment.ts").paymentBank;
-    const url = new URL(bank.qrUrl(1200000, "invoice12345678"));
-    assert.equal(url.searchParams.get("amount"), "1200000");
-    assert.equal(url.searchParams.get("accountName"), "Test & School");
-    assert.equal(url.searchParams.get("addInfo"), "HOCPHI 12345678");
-    delete process.env.EXPO_PUBLIC_PAYMENT_ACCOUNT_NAME;
-    assert.equal(loadTs("src/config/payment.ts").paymentBank, null);
-  } finally {
-    keys.forEach((key, index) => {
-      if (previous[index] === undefined) delete process.env[key];
-      else process.env[key] = previous[index];
-    });
+const { checksum, readVietQR, tuitionTransfer, vietQR } = loadTs("src/utils/vietqr.ts");
+const destination = { bankId: "970405", accountNumber: "0000123456" };
+
+test("VietQR preserves leading zeros and imports only the bank and account", () => {
+  assert.equal(checksum("123456789"), "29B1");
+  const preview = vietQR(destination);
+  assert.deepEqual(readVietQR(preview), destination);
+  assert.match(preview, /^000201010211/);
+  assert.throws(() => readVietQR(preview.replace("970405", "970406")));
+  for (const invalid of ["", "hello", "000201000201", preview.replace("QRIBFTTA", "QRIBFTTC").slice(0, -4)]) {
+    assert.throws(() => readVietQR(invalid + checksum(invalid)));
   }
+  assert.throws(() => vietQR({ ...destination, accountNumber: "12-34" }));
+});
+
+test("invoice QR encodes the selected amount, invoice memo and a readable QR matrix", () => {
+  const { toQR } = require("toqr");
+  const jsQR = require("jsqr");
+  const id = "abcdef0000000000abcd1234";
+  for (const value of ["1200000", "50000"]) {
+    const transfer = tuitionTransfer(id, value, 1200000);
+    const payload = vietQR(destination, transfer);
+    assert.equal(payload.slice(0, 12), "000201010212");
+    assert.ok(payload.includes("5303704540" + value.length + value + "5802VN62190815HOCPHI ABCD12346304"));
+    assert.deepEqual(readVietQR(payload), destination);
+    const pixels = toQR(payload);
+    const side = Math.sqrt(pixels.length);
+    const width = (side + 8) * 5;
+    const image = new Uint8ClampedArray(width * width * 4).fill(255);
+    for (let y = 0; y < side * 5; y++) {
+      for (let x = 0; x < side * 5; x++) {
+        if (!pixels[Math.floor(y / 5) * side + Math.floor(x / 5)]) continue;
+        const start = 4 * ((y + 20) * width + x + 20);
+        image.fill(0, start, start + 3);
+      }
+    }
+    assert.equal(jsQR(image, width, width)?.data, payload);
+  }
+  for (const input of ["", "0", "-1", "2.5", "1e5", "1200001", "99999999999999"]) {
+    assert.equal(tuitionTransfer(id, input, 1200000), null);
+  }
+  assert.equal(tuitionTransfer("", "100", 1200000), null);
 });

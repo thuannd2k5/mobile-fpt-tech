@@ -195,6 +195,8 @@ export default function AccountingPaymentsScreen() {
         <RoleScreen title="Phiếu thu" subtitle="Chứng từ thanh toán và giao dịch học phí" eyebrow="Kế toán" refreshing={loading} onRefresh={() => void refresh()}>
             <RoleHero eyebrow="Payment records" title="Duyệt và ghi nhận học phí" description="Kiểm tra yêu cầu đang chờ, xác nhận số tiền thực thu hoặc từ chối giao dịch." />
             {allowed('POST') && readInvoices ? <FptButton title="Lập phiếu thu tại quầy" className="mb-3" disabled={loading || !!error} onPress={() => open(null, true)} /> : null}
+            {allowed('PATCH', '/api/v1/payments/:id') ? <RoleTile title="Đổi mã QR nhận học phí" icon="qr-code-outline"
+                onPress={() => router.push('/(accountant)/receiving-account')} /> : null}
             {read ? <FptButton title="Lịch sử hoàn tiền" variant="outline" className="mb-5" onPress={() => router.push('/(accountant)/refunds')} /> : null}
             {error ? <FptErrorBanner message={error} onRetry={() => void refresh()} /> : null}
             {!read ? <FptEmptyState title="Chưa được cấp quyền" description="Tài khoản chưa có quyền xem danh sách phiếu thu." /> : <>

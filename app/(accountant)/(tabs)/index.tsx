@@ -66,6 +66,9 @@ export default function FinanceScreen() {
     const overdueAmount = overdueInvoices.reduce((total, invoice) => total + invoiceOutstanding(invoice), 0);
     return <RoleScreen title="Tổng quan tài chính" eyebrow="Kế toán" refreshing={loading} onRefresh={() => void refresh()}>
         <RoleTile title="Tin nhắn" icon="chatbubbles-outline" onPress={() => router.push('/(common)/chat')} />
+        {canUse(permissions, 'PATCH', '/api/v1/payments/:id') ? <RoleTile title="Đổi mã QR nhận học phí"
+            subtitle="Chọn ảnh VietQR hoặc nhập tài khoản ngân hàng" icon="qr-code-outline"
+            onPress={() => router.push('/(accountant)/receiving-account')} /> : null}
         {error ? <FptErrorBanner message={error} onRetry={() => void refresh()} /> : loading ? <ActivityIndicator color="#F26522" /> : <>
             <View className="flex-row">
                 <RoleStat label="Tổng hóa đơn" value={readInvoices ? invoices.length : '—'} />

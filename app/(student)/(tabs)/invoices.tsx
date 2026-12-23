@@ -5,7 +5,7 @@ import {
   FlatList,
   TouchableOpacity,
   Modal,
-  Image,
+  ActivityIndicator,
   Alert,
   RefreshControl,
   ScrollView,
@@ -26,7 +26,9 @@ import {
   invoiceIsOverdue,
   isInvoicePayable,
 } from "@/utils/invoices";
-import { paymentBank } from "@/config/payment";
+import { fetchReceivingAccount, ReceivingSettings } from "@/api/receivingAccount";
+import { isDestination, tuitionTransfer, vietQR } from "@/utils/vietqr";
+import { VietQRCode } from "@/features/finance/VietQRCode";
 import FptErrorBanner from "@/components/common/FptErrorBanner";
 import {
   callCancelMyEnrollment,
@@ -73,6 +75,32 @@ export default function StudentInvoicesScreen() {
   const [submittingPayment, setSubmittingPayment] = useState(false);
   const [paymentError, setPaymentError] = useState("");
   const [cancelingEnrollmentId, setCancelingEnrollmentId] = useState("");
+
+  const [receiver, setReceiver] = useState<ReceivingSettings["account"]>();
+  const [receiverError, setReceiverError] = useState(false);
+  const receiverRequest = React.useRef(0);
+  const invoiceId = selectedInvoice?._id ?? "";
+  const transfer = tuitionTransfer(
+    invoiceId, paymentAmount,
+    selectedInvoice ? invoiceOutstandingAmount(selectedInvoice) : 0,
+  );
+  const bankTransfer = paymentMethod === "BANK_TRANSFER";
+  const loadReceiver = async () => {
+    const request = ++receiverRequest.current;
+    setReceiver(undefined);
+    setReceiverError(false);
+    try {
+      const { account } = await fetchReceivingAccount();
+      if (request !== receiverRequest.current) return;
+      if (account !== null && (!account?.bankName || !account.accountName || !isDestination(account))) {
+        setReceiverError(true);
+        return;
+      }
+      setReceiver(account);
+    } catch {
+      if (request === receiverRequest.current) setReceiverError(true);
+    }
+  };
 
   const loadData = useCallback(async () => {
     setLoadError("");
@@ -129,15 +157,8 @@ export default function StudentInvoicesScreen() {
       setPaymentError("Không xác định được hóa đơn cần thanh toán.");
       return;
     }
-    const amount = Number(paymentAmount);
-    const outstanding = invoiceOutstandingAmount(invoice);
-    if (!Number.isFinite(amount) || amount <= 0 || amount > outstanding) {
-      setPaymentError(
-        "Nhập số tiền lớn hơn 0 và không vượt quá công nợ còn lại.",
-      );
-      return;
-    }
-
+    if (!transfer || (bankTransfer && !receiver)) return;
+    const { amount } = transfer;
     setSubmittingPayment(true);
     setPaymentError("");
     try {
@@ -427,6 +448,7 @@ export default function StudentInvoicesScreen() {
                       onPress={() => {
                         setPaymentError("");
                         setPaymentMethod("BANK_TRANSFER");
+                        void loadReceiver();
                         setPaymentAmount(
                           String(invoiceOutstandingAmount(item)),
                         );
@@ -592,7 +614,7 @@ export default function StudentInvoicesScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView className="mt-4" showsVerticalScrollIndicator={false}>
+            <ScrollView className="mt-4" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
               {selectedInvoice && (
                 <>
                   <Text className="mb-3 text-sm leading-6 text-slate-600">
@@ -602,10 +624,11 @@ export default function StudentInvoicesScreen() {
                   </Text>
                   <FptInput
                     label="Số tiền nộp (đ)"
-                    placeholder="Nhập số tiền đã chuyển/nộp"
-                    keyboardType="decimal-pad"
+                    placeholder="Nhập số tiền cần nộp"
+                    keyboardType="number-pad"
+                    error={!transfer ? "Nhập số tiền nguyên dương không vượt quá số còn nợ." : undefined}
                     value={paymentAmount}
-                    onChangeText={setPaymentAmount}
+                    onChangeText={value => { setPaymentError(""); setPaymentAmount(value); }}
                     editable={!submittingPayment}
                   />
                   <View className="mb-4 flex-row gap-2">
@@ -616,7 +639,13 @@ export default function StudentInvoicesScreen() {
                         accessibilityState={{
                           selected: paymentMethod === method,
                         }}
-                        onPress={() => setPaymentMethod(method)}
+                        disabled={submittingPayment}
+                        onPress={() => {
+                          if (method === paymentMethod) return;
+                          setPaymentError("");
+                          setPaymentMethod(method);
+                          if (method === "BANK_TRANSFER") void loadReceiver();
+                        }}
                         className={`flex-1 rounded-xl border p-3 ${
                           paymentMethod === method
                             ? "border-fpt-orange bg-orange-50"
@@ -637,51 +666,50 @@ export default function StudentInvoicesScreen() {
                       </TouchableOpacity>
                     ))}
                   </View>
-                  {paymentMethod === "BANK_TRANSFER" ? (
-                    paymentBank ? (
-                      <View className="mb-4 items-center rounded-2xl border border-slate-100 bg-fpt-grayBg p-4">
-                        <Image
-                          source={{
-                            uri: paymentBank.qrUrl(
-                              Number(paymentAmount) || 0,
-                              selectedInvoice._id || "",
-                            ),
-                          }}
-                          accessibilityLabel="Mã QR chuyển khoản học phí"
-                          onError={() =>
-                            Alert.alert(
-                              "Không tải được QR",
-                              "Vui lòng dùng thông tin chuyển khoản bên dưới hoặc liên hệ phòng đào tạo.",
-                            )
-                          }
-                          style={{
-                            width: 220,
-                            height: 220,
-                            resizeMode: "contain",
-                          }}
-                        />
-                        <Text className="mt-3 text-center text-xs leading-5 text-slate-500">
-                          Kiểm tra người nhận và số tiền trong ứng dụng ngân
-                          hàng trước khi chuyển khoản.
+                  {bankTransfer ? (
+                    receiverError ? (
+                      <FptErrorBanner message="Không tải được thông tin nhận học phí."
+                        onRetry={() => void loadReceiver()} />
+                    ) : receiver === undefined ? (
+                      <ActivityIndicator color="#F26522" />
+                    ) : receiver === null ? (
+                      <View className="rounded-2xl bg-amber-50 p-4">
+                        <Text className="text-sm leading-6 text-amber-900">
+                          Kế toán chưa thiết lập tài khoản nhận học phí. Vui lòng liên hệ trung tâm hoặc chọn tiền mặt.
+                        </Text>
+                        <FptButton title="Tải lại" variant="ghost" onPress={() => void loadReceiver()} />
+                      </View>
+                    ) : transfer ? (
+                      <View className="rounded-2xl border border-slate-200 bg-white p-3">
+                        <Text className="text-center text-lg font-bold text-fpt-blue">
+                          {formatPrice(transfer.amount)}
+                        </Text>
+                        <VietQRCode value={vietQR(receiver, transfer)} />
+                        <Text className="text-center text-base font-bold text-slate-900">{receiver.accountName}</Text>
+                        <Text className="mb-2 text-center text-sm text-slate-600">{receiver.bankName}</Text>
+                        {[
+                          ["Số tài khoản", receiver.accountNumber],
+                          ["Nội dung chuyển khoản", transfer.memo],
+                          ["Số tiền", String(transfer.amount)],
+                        ].map(([label, value]) => (
+                          <TouchableOpacity key={label} accessibilityRole="button"
+                            accessibilityLabel={"Sao chép " + label.toLowerCase()}
+                            onPress={() => void copyToClipboard(value, label)}
+                            className="min-h-[44px] flex-row flex-wrap items-center justify-between border-t border-slate-100 py-2">
+                            <Text className="mr-2 text-xs text-slate-500">{label}</Text>
+                            <View className="flex-row items-center">
+                              <Text className="mr-1 text-sm font-bold text-fpt-orange">
+                                {label === "Số tiền" ? formatPrice(transfer.amount) : value}
+                              </Text>
+                              <Ionicons name="copy-outline" size={16} color="#F26522" />
+                            </View>
+                          </TouchableOpacity>
+                        ))}
+                        <Text className="mt-2 text-sm leading-5 text-slate-600">
+                          Quét VietQR bằng ứng dụng ngân hàng. Kiểm tra người nhận, số tiền và nội dung trước khi chuyển. Chuyển xong, gửi yêu cầu để kế toán xác nhận.
                         </Text>
                       </View>
-                    ) : (
-                      <View className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                        <Ionicons
-                          name="information-circle-outline"
-                          size={24}
-                          color="#B45309"
-                        />
-                        <Text className="mt-2 text-base font-bold text-amber-900">
-                          Liên hệ phòng đào tạo để nộp học phí
-                        </Text>
-                        <Text className="mt-2 text-sm leading-6 text-amber-800">
-                          Thông tin tài khoản nhận học phí chưa được thiết lập.
-                          Bạn có thể cung cấp mã hóa đơn bên dưới để được hướng
-                          dẫn.
-                        </Text>
-                      </View>
-                    )
+                    ) : null
                   ) : (
                     <View className="mb-4 rounded-2xl border border-blue-100 bg-blue-50 p-4">
                       <Text className="text-sm font-bold text-blue-900">
@@ -701,99 +729,6 @@ export default function StudentInvoicesScreen() {
                       {paymentError}
                     </Text>
                   ) : null}
-                  {paymentMethod === "BANK_TRANSFER" ? (
-                    <View className="rounded-2xl border border-slate-100 bg-white p-4">
-                      {paymentBank ? (
-                        <>
-                          <View className="mb-3">
-                            <Text className="text-xs text-slate-500">
-                              Ngân hàng
-                            </Text>
-                            <Text className="mt-1 text-sm font-bold text-slate-900">
-                              {paymentBank.bankName}
-                            </Text>
-                          </View>
-                          <TouchableOpacity
-                            accessibilityRole="button"
-                            accessibilityLabel="Sao chép số tài khoản"
-                            onPress={() =>
-                              paymentBank &&
-                              copyToClipboard(
-                                paymentBank.accountNumber,
-                                "Số tài khoản",
-                              )
-                            }
-                            className="mb-3 min-h-[44px] flex-row items-center justify-between"
-                          >
-                            <View className="flex-1 pr-3">
-                              <Text className="text-xs text-slate-500">
-                                Số tài khoản
-                              </Text>
-                              <Text className="mt-1 text-base font-bold text-fpt-orange">
-                                {paymentBank.accountNumber}
-                              </Text>
-                            </View>
-                            <Ionicons
-                              name="copy-outline"
-                              size={18}
-                              color="#F26522"
-                            />
-                          </TouchableOpacity>
-                          <View className="mb-3">
-                            <Text className="text-xs text-slate-500">
-                              Chủ tài khoản
-                            </Text>
-                            <Text className="mt-1 text-sm font-bold text-slate-900">
-                              {paymentBank.accountName}
-                            </Text>
-                          </View>
-                        </>
-                      ) : null}
-                      <View className="flex-row items-center justify-between pt-2 border-t border-gray-50">
-                        <Text className="text-xs text-gray-500">Số tiền</Text>
-                        <TouchableOpacity
-                          onPress={() =>
-                            copyToClipboard(paymentAmount, "Số tiền")
-                          }
-                          className="flex-row items-center"
-                        >
-                          <Text className="mr-1 text-base font-black text-fpt-orange">
-                            {formatPrice(Number(paymentAmount) || 0)}
-                          </Text>
-                          <Ionicons
-                            name="copy-outline"
-                            size={14}
-                            color="#F26522"
-                          />
-                        </TouchableOpacity>
-                      </View>
-                      <View className="flex-row items-center justify-between pt-2 border-t border-gray-50">
-                        <Text className="text-xs text-gray-500">
-                          Nội dung CK
-                        </Text>
-                        <TouchableOpacity
-                          onPress={() =>
-                            copyToClipboard(
-                              `HOCPHI ${selectedInvoice._id?.slice(-8).toUpperCase()}`,
-                              "Nội dung chuyển khoản",
-                            )
-                          }
-                          className="flex-row items-center"
-                        >
-                          <Text className="mr-1 text-xs font-bold text-fpt-orange">
-                            HOCPHI{" "}
-                            {selectedInvoice._id?.slice(-8).toUpperCase()}
-                          </Text>
-                          <Ionicons
-                            name="copy-outline"
-                            size={14}
-                            color="#F26522"
-                          />
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  ) : null}
-
                   <View className="mt-4 mb-6">
                     <View className="mb-2">
                       <FptButton
@@ -803,11 +738,12 @@ export default function StudentInvoicesScreen() {
                       />
                     </View>
                     <FptButton
-                      title="Thanh toán ngay"
+                      title={bankTransfer ? "Đã chuyển khoản · Gửi yêu cầu" : "Gửi yêu cầu nộp tiền mặt"}
                       loading={submittingPayment}
-                      disabled={submittingPayment}
+                      disabled={submittingPayment || !transfer || (bankTransfer && !receiver)}
                       onPress={() => void submitPaymentRequest()}
                       size="lg"
+                      textClassName="shrink"
                     />
                   </View>
                 </>

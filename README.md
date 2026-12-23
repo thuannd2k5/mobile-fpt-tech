@@ -50,18 +50,11 @@
 
 ## Cấu hình tài khoản nhận học phí
 
-Ứng dụng không có sẵn tài khoản ngân hàng nhận học phí. Khi chưa được cấu hình đầy đủ, màn hình hóa đơn hướng dẫn học viên liên hệ phòng đào tạo.
-
-Chỉ thêm các biến sau vào `.env` sau khi xác nhận thông tin nhận tiền với đơn vị đào tạo:
-
-```env
-EXPO_PUBLIC_PAYMENT_BANK_ID=<ma_BIN_ngan_hang>
-EXPO_PUBLIC_PAYMENT_BANK_NAME=<ten_ngan_hang>
-EXPO_PUBLIC_PAYMENT_ACCOUNT_NUMBER=<so_tai_khoan>
-EXPO_PUBLIC_PAYMENT_ACCOUNT_NAME=<ten_chu_tai_khoan>
-```
-
-Đây là thông tin công khai được đưa vào ứng dụng; không đặt thông tin đăng nhập ngân hàng tại đây. Khởi động lại Expo sau khi đổi cấu hình. QR chỉ hỗ trợ điền thông tin chuyển khoản; trạng thái hóa đơn lấy từ backend, không tự đổi khi đóng hướng dẫn.
+1. Cập nhật backend có API `/api/v1/payments/receiving-account`. Ứng dụng lấy thông tin nhận tiền từ máy chủ mỗi lần mở thanh toán. Các biến `EXPO_PUBLIC_PAYMENT_*` cũ không còn được dùng.
+2. Kế toán có quyền cập nhật thanh toán mở **Tổng quan tài chính → Đổi mã QR nhận học phí**. Chọn ảnh VietQR chuyển khoản đến số tài khoản hoặc chọn ngân hàng và nhập số tài khoản. Ứng dụng đọc ảnh tại thiết bị và bỏ qua số tiền, lời nhắn có sẵn trong ảnh.
+3. Nhập tên chủ tài khoản, quét thử mã xem trước để đối chiếu tên trong ứng dụng ngân hàng rồi xác nhận lưu. Cấu hình áp dụng chung cho học viên. Nếu có người khác vừa thay đổi tài khoản, tải lại trước khi sửa tiếp.
+4. Học viên mở **Học phí → Thanh toán / gửi yêu cầu → Chuyển khoản**. Mã VietQR điền sẵn số tiền còn phải nộp và nội dung `HOCPHI` kèm 8 ký tự cuối mã hóa đơn. Nhập số tiền nhỏ hơn để tạo mã nộp một phần. Khi chưa có tài khoản nhận, học viên vẫn có thể chọn nộp tiền mặt.
+5. Kiểm tra thông tin trên ứng dụng ngân hàng, chuyển thành công rồi bấm **Đã chuyển khoản · Gửi yêu cầu**. Kế toán đối soát và duyệt để cập nhật công nợ.
 
 ## Lịch học và kết quả
 
