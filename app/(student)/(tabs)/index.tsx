@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
+import { fetchStudentQuizzes, StudentQuiz } from "@/api/quizzes";
 import { useAppSelector } from "@/redux/hooks";
 import { callFetchMyEnrollments, callFetchMyInvoices } from "@/api";
 import { IPortalEnrollment, IPortalInvoice } from "@/types/backend";
@@ -16,6 +17,7 @@ import {
   FptEmptyState,
   FptLoading,
   FptButton,
+  FptSegmentedControl,
 } from "@/components/common";
 import FptErrorBanner from "@/components/common/FptErrorBanner";
 import {
@@ -31,6 +33,13 @@ const shortcuts = [
 
 export default function StudentHome() {
   const router = useRouter();
+  const [quizzes, setQuizzes] = useState<StudentQuiz[]>([]);
+  const [quizError, setQuizError] = useState(false);
+  const [filter, setFilter] = useState<"pending" | "done">("pending");
+  const [expanded, setExpanded] = useState(false);
+  const pending = quizzes.filter(item => item.score == null);
+  const submitted = quizzes.filter(item => item.score != null);
+  const visible = filter === "pending" ? pending : submitted;
   const { user } = useAppSelector((s) => s.account);
   const [enrollments, setEnrollments] = useState<IPortalEnrollment[]>([]),
     [invoices, setInvoices] = useState<IPortalInvoice[]>([]),
@@ -40,10 +49,13 @@ export default function StudentHome() {
     setBusy(true);
     setError("");
     try {
-      const [a, b] = await Promise.allSettled([
+      const [a, b, quizResult] = await Promise.allSettled([
         callFetchMyEnrollments(),
         callFetchMyInvoices(),
+        fetchStudentQuizzes(),
       ]);
+      setQuizError(quizResult.status === "rejected");
+      setQuizzes(quizResult.status === "fulfilled" ? quizResult.value : []);
       setEnrollments(a.status === "fulfilled" && Array.isArray(a.value.data) ? a.value.data : []);
       setInvoices(b.status === "fulfilled" && Array.isArray(b.value.data) ? b.value.data : []);
       if (a.status === "rejected" || b.status === "rejected")
@@ -52,9 +64,9 @@ export default function StudentHome() {
       setBusy(false);
     }
   }, []);
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     void load();
-  }, [load]);
+  }, [load]));
   const paidEnrollmentIds = new Set(
     invoices
       .filter((invoice) => invoice.status?.toUpperCase() === "PAID")
@@ -102,10 +114,35 @@ export default function StudentHome() {
           </Pressable>
         ))}
       </View>
-      <RoleSection
-        title="Lớp đang học"
-      >
-        {active.slice(0, 4).map((e) => (
+      <RoleSection title="Bài kiểm tra">
+        <FptSegmentedControl value={filter} onChange={value => { setFilter(value); setExpanded(false); }}
+          options={[
+            { value: "pending", label: `Chưa làm (${pending.length})` },
+            { value: "done", label: `Đã nộp (${submitted.length})` },
+          ]} />
+        {quizError ? <FptErrorBanner message="Không tải được bài kiểm tra." onRetry={() => void load()} /> :
+          !visible.length && !busy ? <Text className="text-sm leading-5 text-slate-600">
+            {filter === "done" ? "Chưa có bài đã nộp." : submitted.length ? "Bạn đã hoàn thành tất cả bài kiểm tra." :
+              "Bài kiểm tra sẽ hiện ở đây khi giảng viên công bố cho lớp đã thanh toán học phí."}
+          </Text> : null}
+        {(expanded ? visible : visible.slice(0, 3)).map(quiz => (
+          <RoleTile key={quiz._id} title={quiz.title} subtitle={quiz.className} icon="clipboard-outline"
+            trailing={<Text className="ml-2 font-bold text-fpt-blue">{quiz.score == null ? "Làm bài" : `${quiz.score}% ›`}</Text>}
+            onPress={() => router.push({ pathname: "/(common)/class-quizzes/[id]", params: { id: quiz.classId, quizId: quiz._id } })} />
+        ))}
+        {visible.length > 3 ? <FptButton title={expanded ? "Thu gọn" : "Xem tất cả bài kiểm tra"} variant="ghost"
+          onPress={() => setExpanded(!expanded)} /> : null}
+      </RoleSection>
+      <RoleSection title="Trợ lý AI">
+        <RoleTile title="Kế hoạch ôn tập" subtitle="Ôn lại câu sai và kỹ năng cần rèn" icon="sparkles-outline"
+          onPress={() => router.push("/(student)/study-plan")} />
+        <RoleTile title="Hỏi đáp quy chế" subtitle="Tra cứu quy định kèm trích dẫn" icon="chatbox-ellipses-outline"
+          onPress={() => router.push("/(common)/policy-help")} />
+        <RoleTile title="Tìm lớp với AI" subtitle="Theo môn học, lịch rảnh và ngân sách" icon="search-outline"
+          onPress={() => router.push("/(common)/course-advice")} />
+      </RoleSection>
+      <RoleSection title="Lớp đang học">
+        {active.map((e) => (
           <RoleTile
             key={e._id}
             icon="school-outline"
@@ -137,8 +174,6 @@ export default function StudentHome() {
         onPress={() => router.push("/(common)/class-transfers")} />
       <FptButton title="Hồ sơ năng lực" variant="outline" className="mt-2"
         onPress={() => router.push("/(student)/skills")} />
-      <FptButton title="Kế hoạch ôn tập" variant="outline" className="mt-2"
-        onPress={() => router.push("/(student)/study-plan")} />
     </RoleScreen>
   );
 }

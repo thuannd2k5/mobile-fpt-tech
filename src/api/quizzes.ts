@@ -14,6 +14,9 @@ export type QuizDetail = QuizSummary & {
 };
 
 const base = (id: string) => `/class-quizzes/${id}`;
+export type StudentQuiz = Pick<QuizSummary, '_id' | 'title' | 'score'> & { classId: string; className?: string };
+export const fetchStudentQuizzes = () =>
+    axios.get<unknown, IBackendRes<StudentQuiz[]>>('/student-quizzes').then(responseData);
 export const fetchQuizzes = (classId: string) =>
     axios.get<unknown, IBackendRes<QuizSummary[]>>(base(classId)).then(responseData);
 export const fetchQuiz = (classId: string, id: string) =>

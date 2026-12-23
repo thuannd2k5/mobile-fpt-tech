@@ -14,8 +14,9 @@ const emptyQuestion = (): Question => ({ prompt: '', topic: '', choices: ['', ''
 
 export default function ClassQuizzesScreen() {
     const router = useRouter();
-    const { id: classId } = useLocalSearchParams<{ id: string }>();
+    const { id: classId, quizId } = useLocalSearchParams<{ id: string; quizId?: string }>();
     const teacher = useAppSelector(state => getPortalRole(state.account.user.role.name) === 'TEACHER');
+    const directId = teacher ? undefined : quizId;
     const [items, setItems] = useState<QuizSummary[]>([]);
     const [detail, setDetail] = useState<QuizDetail>();
     const [draft, setDraft] = useState<QuizDraft>();
@@ -29,10 +30,13 @@ export default function ClassQuizzesScreen() {
 
     const load = useCallback(async () => {
         setLoading(true); setError('');
-        try { setItems(await fetchQuizzes(classId)); }
+        try {
+            if (directId) setDetail(await fetchQuiz(classId, directId));
+            else setItems(await fetchQuizzes(classId));
+        }
         catch (err) { setError(workflowError(err, 'Không thể tải bài kiểm tra.')); }
         finally { setLoading(false); }
-    }, [classId]);
+    }, [classId, directId]);
     useFocusEffect(useCallback(() => { void load(); }, [load]));
 
     async function run(action: () => Promise<void>) {
@@ -52,6 +56,7 @@ export default function ClassQuizzesScreen() {
         } : undefined);
     });
     function goBack() {
+        if (directId) { router.back(); return; }
         if (detail || draft) { setDraft(undefined); setDetail(undefined); setError(''); }
         else router.back();
     }
@@ -70,7 +75,7 @@ export default function ClassQuizzesScreen() {
     };
     return <RoleScreen eyebrow={teacher ? 'Giảng viên' : 'Học viên'} title={detail?.title || (draft ? 'Soạn bài kiểm tra' : 'Bài kiểm tra của lớp')}>
         <FptButton title="Quay lại" variant="ghost" className="mb-3" disabled={busy} onPress={goBack} />
-        {error ? <FptErrorBanner message={error} /> : null}
+        {error ? <FptErrorBanner message={error} onRetry={directId ? load : undefined} /> : null}
         {draft ? <>
             <FptCard className="mb-3">
                 <FptInput label="Tên bài kiểm tra" value={draft.title} onChangeText={title => patchDraft({ title })} maxLength={120} editable={!busy} />
@@ -117,10 +122,15 @@ export default function ClassQuizzesScreen() {
                 'Công bố bài kiểm tra', 'Học viên sẽ được làm bài. Kiểm tra lại nội dung và đáp án trước khi công bố.', 'Công bố', () => save(true), false,
             )} />
         </> : detail ? <>
-            {detail.attempt ? <Text className="mb-3 text-lg font-bold text-fpt-blue">Kết quả {detail.attempt.score}%</Text> : null}
+            {detail.attempt ? <FptCard className="mb-4">
+                <Text className="text-xl font-bold text-fpt-blue">Kết quả {detail.attempt.score}%</Text>
+                <Text className="mt-1 text-sm text-slate-700">Đúng {detail.attempt.correct.filter(Boolean).length}/{detail.questions.length} câu</Text>
+                {detail.attempt.correct.includes(false) ? <FptButton title="Kế hoạch ôn tập với AI" variant="outline" className="mt-3"
+                    onPress={() => router.push('/(student)/study-plan')} /> : null}
+            </FptCard> : !teacher ? <Text className="mb-3 font-semibold text-fpt-blue">Đã chọn {Object.keys(answers).length}/{detail.questions.length} câu · Chỉ nộp một lần</Text> : null}
             {teacher && detail.results ? <Text className="mb-3 text-sm text-slate-700">{detail.results.attempts} học viên đã nộp bài</Text> : null}
             {detail.questions.map((row, index) => <FptCard className="mb-3" key={index}>
-                <Text className="text-xs font-semibold text-slate-500">{row.topic}</Text>
+                <Text className="text-xs font-semibold text-slate-500">Câu {index + 1} · {row.topic}</Text>
                 <Text className="mb-3 mt-1 font-bold text-slate-900">{row.prompt}</Text>
                 {row.choices.map((choice, option) => {
                     const marked = (detail.attempt?.answers[index] ?? answers[index]) === option;
@@ -128,18 +138,18 @@ export default function ClassQuizzesScreen() {
                     return <Pressable key={option} accessibilityRole="radio" accessibilityState={{ checked: marked }}
                         disabled={teacher || !!detail.attempt || busy} onPress={() => setAnswers(current => ({ ...current, [index]: option }))}
                         className={`mb-2 rounded-xl border p-3 ${right ? 'border-green-300 bg-green-50' : marked ? 'border-fpt-orange bg-orange-50' : 'border-slate-200 bg-white'}`}>
-                        <Text className="text-sm text-slate-800">{choice}{right ? ' · Đáp án đúng' : ''}</Text>
+                        <Text className="text-sm text-slate-800">{'ABCD'[option]}. {choice}{marked ? ' · Bạn chọn' : ''}{right ? ' · Đáp án đúng' : ''}</Text>
                     </Pressable>;
                 })}
                 {row.explanation ? <Text className="mt-1 text-sm text-slate-700">{row.explanation}</Text> : null}
                 {row.quote ? <Text className="mt-1 text-xs text-slate-500">Bài giảng · {row.quote}</Text> : null}
                 {teacher && detail.results ? <Text className="mt-1 text-xs text-slate-600">{detail.results.errors[index]} lượt trả lời sai</Text> : null}
             </FptCard>)}
-            {!teacher && !detail.attempt ? <FptButton title="Nộp bài" loading={busy} disabled={Object.keys(answers).length !== detail.questions.length}
+            {!teacher && !detail.attempt ? <FptButton title={Object.keys(answers).length === detail.questions.length ? 'Nộp bài' : `Còn ${detail.questions.length - Object.keys(answers).length} câu chưa chọn`} loading={busy} disabled={Object.keys(answers).length !== detail.questions.length}
                 onPress={() => confirmAction('Nộp bài kiểm tra', 'Bạn sẽ xem được điểm và lời giải sau khi nộp.', 'Nộp bài', () => void run(async () => {
                     const attempt = await submitQuiz(classId, detail._id, detail.questions.map((_, index) => answers[index]));
                     setDetail({ ...detail, attempt });
-                    setDetail(await fetchQuiz(classId, detail._id));
+                    if (!directId) setDetail(await fetchQuiz(classId, detail._id));
                     await load();
                 }), false)} /> : null}
         </> : <>
@@ -150,7 +160,7 @@ export default function ClassQuizzesScreen() {
                 <Text className="mt-1 text-xs text-slate-600">{teacher ? row.published ? 'Đã công bố' : 'Bản nháp' :
                     row.score === undefined ? 'Chưa làm' : `Đã nộp · ${row.score}%`}</Text>
             </FptCard>)}
-            {!loading && !error && !items.length ? <FptEmptyState title="Chưa có bài kiểm tra" /> : null}
+            {!directId && !loading && !error && !items.length ? <FptEmptyState title="Chưa có bài kiểm tra" /> : null}
         </>}
     </RoleScreen>;
 }
