@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PromptExamples } from '@/components/common/LearningAssistant';
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { CourseAdviceRow, CourseCriteria, findCourseAdvice } from '@/api/courseAdvice';
@@ -76,13 +77,17 @@ export default function CourseAdviceScreen() {
         params: { id: row.course_id, classId: row._id || '' },
     });
 
-    return <RoleScreen eyebrow="Tuyển sinh" title="Tìm lớp phù hợp">
+    return <RoleScreen eyebrow="Trợ lý AI" title="Tìm lớp phù hợp">
         <FptButton title="Quay lại" variant="ghost" className="mb-3" onPress={() => router.back()} />
         {!canRegisterForCourse(role) ? <FptEmptyState title="Tài khoản chưa có quyền tìm lớp" /> : <>
             <FptCard className="mb-4">
                 <FptInput label="Bạn muốn học gì?" multiline maxLength={350} editable={!loading} value={query}
                     onChangeText={setQuery} placeholder="Ví dụ: Học Python, rảnh tối thứ Hai và thứ Tư, dưới 2 triệu" />
-                <FptButton title="Tìm với AI" loading={loading && !manual} disabled={loading} onPress={() => void search(true)} />
+                {!query && !loading && !manual ? <PromptExamples examples={[
+                    'Mình muốn học Python vào tối thứ Hai và thứ Tư.',
+                    'Tìm lớp tiếng Anh cuối tuần dưới 3 triệu đồng.',
+                ]} onChoose={setQuery} /> : null}
+                <FptButton title="Tìm với AI" loading={loading && !manual} disabled={loading || !query.trim()} onPress={() => { setManual(false); void search(true); }} />
                 <FptButton title={manual ? 'Ẩn bộ lọc' : 'Chọn điều kiện lọc'} variant="ghost" className="mt-2"
                     disabled={loading} onPress={() => setManual(!manual)} />
             </FptCard>
@@ -98,7 +103,10 @@ export default function CourseAdviceScreen() {
                 <FptButton title="Áp dụng bộ lọc" disabled={loading} loading={loading} onPress={() => void search(false)} />
             </FptCard> : null}
             {error ? <FptErrorBanner message={error} /> : null}
-            {criteria ? <Text className="mb-3 text-sm font-semibold text-slate-700">{criteriaLabel(criteria) || 'Tất cả môn học và khung giờ'}</Text> : null}
+            {criteria ? <View className="mb-3 rounded-2xl bg-blue-50 p-4">
+                <Text className="font-bold text-fpt-blue">{rows.length ? `Tìm thấy ${rows.length} lớp` : 'Điều kiện đã chọn'}</Text>
+                <Text className="mt-1 text-sm leading-5 text-slate-700">{criteriaLabel(criteria) || 'Tất cả môn học và khung giờ'}</Text>
+            </View> : null}
             {criteria && !rows.length ? <FptEmptyState title="Chưa có lớp khớp điều kiện" description="Thử đổi lịch học, môn học hoặc ngân sách." /> : null}
             {rows.map((row) => <FptCard key={row._id} className="mb-3">
                 <Text className="text-base font-bold text-slate-900">{row.course_name}</Text>

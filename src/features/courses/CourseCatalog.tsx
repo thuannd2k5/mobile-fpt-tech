@@ -1,3 +1,4 @@
+import { LearningAssistant } from "@/components/common/LearningAssistant";
 import React, { useCallback, useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -5,7 +6,6 @@ import { callFetchCourse, callFetchMyEnrollments } from "@/api";
 import { ICourse, IPortalEnrollment } from "@/types/backend";
 import {
   RoleScreen,
-  RoleHero,
   RoleSection,
   RoleTile,
 } from "@/components/common/RoleScreen";
@@ -86,29 +86,24 @@ export default function CourseCatalog({
       eyebrow={discovery ? "Khám phá · Tài khoản mới" : "Học viên · Khóa học"}
       title={
         discovery
-          ? "Bắt đầu từ đam mê"
+          ? "Khám phá khóa học"
           : showRegistrationOptions
             ? "Đăng ký khóa học"
             : "Khóa học đã đăng ký"
       }
       subtitle={
-        discovery || showRegistrationOptions
+        discovery ? undefined : showRegistrationOptions
           ? "Chọn khóa học rồi chọn lớp còn chỗ phù hợp."
           : "Theo dõi các khóa học bạn đã ghi danh."
       }
       refreshing={loading}
       onRefresh={refresh}
     >
-      <FptButton title="Tìm lớp với AI" className="mb-3" onPress={() => router.push("/(common)/course-advice")} />
-      <FptButton title="Danh sách chờ của tôi" variant="outline" className="mb-3"
+      {discovery ? <LearningAssistant /> : (
+        <FptButton title="Tìm lớp với AI" className="mb-3" onPress={() => router.push("/(common)/course-advice")} />
+      )}
+      <RoleTile title="Danh sách chờ của tôi" icon="time-outline"
         onPress={() => router.push("/(common)/waitlist")} />
-      {discovery || showRegistrationOptions ? (
-        <RoleHero
-          eyebrow="COURSE DISCOVERY"
-          title={"Tương lai bắt đầu\ntừ khóa học đầu tiên."}
-          description="Khám phá chương trình và chọn lớp để ghi danh."
-        />
-      ) : null}
       {!discovery && showRegistrationOptions ? (
         <FptButton
           title="Quay lại khóa học đã đăng ký"

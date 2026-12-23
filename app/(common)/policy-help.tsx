@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PromptExamples } from '@/components/common/LearningAssistant';
 import { Text } from 'react-native';
 import { useRouter } from 'expo-router';
 import { askPolicy, PolicyAnswer } from '@/api/policies';
@@ -26,12 +27,16 @@ export default function PolicyHelpScreen() {
         finally { setBusy(false); }
     }
 
-    return <RoleScreen title="Hỏi đáp quy chế" eyebrow="Hỗ trợ học viên">
+    return <RoleScreen title="Hỏi đáp quy chế" eyebrow="Trợ lý AI" subtitle="Câu trả lời dựa trên quy chế đã công bố và kèm trích dẫn.">
         <FptButton title="Quay lại" variant="ghost" className="mb-3" onPress={() => router.back()} />
         <FptCard className="mb-4">
             <FptInput label="Câu hỏi của bạn" maxLength={350} multiline value={question} onChangeText={setQuestion}
                 placeholder="Ví dụ: Em có thể chuyển lớp sau khi đóng học phí không?" editable={!busy} />
-            <FptButton title="Tra cứu" loading={busy} disabled={!question.trim()} onPress={() => void ask()} />
+            {!question && !busy ? <PromptExamples examples={[
+                'Em được giữ chỗ trong danh sách chờ bao lâu?',
+                'Em có thể chuyển lớp sau khi đóng học phí không?',
+            ]} onChoose={setQuestion} /> : null}
+            <FptButton title="Tra cứu quy chế" loading={busy} disabled={!question.trim()} onPress={() => void ask()} />
         </FptCard>
         {error ? <FptErrorBanner message={error} /> : null}
         {result ? <>

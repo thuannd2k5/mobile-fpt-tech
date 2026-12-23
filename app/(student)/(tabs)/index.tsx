@@ -1,3 +1,4 @@
+import { LearningAssistant } from "@/components/common/LearningAssistant";
 import React, { useCallback, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -10,7 +11,6 @@ import {
   RoleScreen,
   RoleSection,
   RoleTile,
-  RoleStat,
 } from "@/components/common/RoleScreen";
 import {
   FptBadge,
@@ -76,6 +76,7 @@ export default function StudentHome() {
   const active = enrollments.filter((e) =>
     isEnrollmentScheduleVisible(e.status, e._id, paidEnrollmentIds),
   );
+  const openInvoices = invoices.filter(row => !["PAID", "CANCELLED"].includes(row.status?.toUpperCase() || "")).length;
   return (
     <RoleScreen
       eyebrow="Học viên"
@@ -88,29 +89,13 @@ export default function StudentHome() {
         <FptErrorBanner message={error} onRetry={() => void load()} />
       ) : null}
       {busy && !enrollments.length ? <FptLoading fullScreen={false} /> : null}
-      <View className="flex-row">
-        <RoleStat
-          label="Lớp đang học"
-          value={active.length}
-        />
-        <RoleStat
-          label="Hóa đơn còn mở"
-          value={
-            invoices.filter(
-              (invoice) =>
-                !["PAID", "CANCELLED"].includes(
-                  (invoice.status || "").toUpperCase(),
-                ),
-            ).length
-          }
-        />
-      </View>
+      <LearningAssistant student />
       <View className="mb-5 flex-row gap-2">
         {shortcuts.map(item => (
           <Pressable key={item.href} accessibilityRole="button" onPress={() => router.push(item.href)}
             className="min-h-[72px] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-blue-100 bg-blue-50 p-2 active:bg-blue-100">
             <Ionicons name={item.icon} size={20} color="#0050B3" />
-            <Text className="text-center text-xs font-semibold text-fpt-blue">{item.label}</Text>
+            <Text className="text-center text-xs font-semibold text-fpt-blue">{item.label}{item.label === "Học phí" && openInvoices ? " (" + openInvoices + ")" : ""}</Text>
           </Pressable>
         ))}
       </View>
@@ -133,15 +118,7 @@ export default function StudentHome() {
         {visible.length > 3 ? <FptButton title={expanded ? "Thu gọn" : "Xem tất cả bài kiểm tra"} variant="ghost"
           onPress={() => setExpanded(!expanded)} /> : null}
       </RoleSection>
-      <RoleSection title="Trợ lý AI">
-        <RoleTile title="Kế hoạch ôn tập" subtitle="Ôn lại câu sai và kỹ năng cần rèn" icon="sparkles-outline"
-          onPress={() => router.push("/(student)/study-plan")} />
-        <RoleTile title="Hỏi đáp quy chế" subtitle="Tra cứu quy định kèm trích dẫn" icon="chatbox-ellipses-outline"
-          onPress={() => router.push("/(common)/policy-help")} />
-        <RoleTile title="Tìm lớp với AI" subtitle="Theo môn học, lịch rảnh và ngân sách" icon="search-outline"
-          onPress={() => router.push("/(common)/course-advice")} />
-      </RoleSection>
-      <RoleSection title="Lớp đang học">
+      <RoleSection title={`Lớp đang học (${active.length})`}>
         {active.map((e) => (
           <RoleTile
             key={e._id}
@@ -168,12 +145,13 @@ export default function StudentHome() {
         title="Đăng ký khóa học"
         onPress={() => router.push("/(student)/(tabs)/courses")}
       />
-      <FptButton title="Yêu cầu tư vấn của tôi" variant="ghost" className="mt-2"
-        onPress={() => router.push("/(common)/consultations")} />
-      <FptButton title="Chuyển lớp" variant="outline" className="mt-2"
-        onPress={() => router.push("/(common)/class-transfers")} />
-      <FptButton title="Hồ sơ năng lực" variant="outline" className="mt-2"
-        onPress={() => router.push("/(student)/skills")} />
+      <View className="mt-5">
+        <RoleSection title="Dịch vụ học viên">
+          <RoleTile title="Hồ sơ năng lực" icon="ribbon-outline" onPress={() => router.push("/(student)/skills")} />
+          <RoleTile title="Chuyển lớp" icon="swap-horizontal-outline" onPress={() => router.push("/(common)/class-transfers")} />
+          <RoleTile title="Yêu cầu tư vấn của tôi" icon="chatbox-outline" onPress={() => router.push("/(common)/consultations")} />
+        </RoleSection>
+      </View>
     </RoleScreen>
   );
 }
