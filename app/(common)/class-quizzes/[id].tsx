@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Keyboard, Pressable, Text } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { fetchQuiz, fetchQuizzes, generateQuiz, Question, QuizDetail, QuizDraft, QuizSummary, saveQuiz, submitQuiz } from '@/api/quizzes';
 import { workflowError } from '@/api/response';
@@ -22,6 +22,9 @@ export default function ClassQuizzesScreen() {
     const [answers, setAnswers] = useState<Record<number, number>>({});
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
+    const [generating, setGenerating] = useState(false);
+    const materialLength = draft?.material.trim().replace(/\s+/g, ' ').length ?? 0;
+    const ready = !!draft?.title.trim() && materialLength >= 30;
     const [error, setError] = useState('');
 
     const load = useCallback(async () => {
@@ -71,10 +74,26 @@ export default function ClassQuizzesScreen() {
         {draft ? <>
             <FptCard className="mb-3">
                 <FptInput label="Tên bài kiểm tra" value={draft.title} onChangeText={title => patchDraft({ title })} maxLength={120} editable={!busy} />
-                <FptInput label="Nội dung bài giảng" value={draft.material} onChangeText={material => patchDraft({ material })} maxLength={8000} multiline editable={!busy} />
-                <FptButton title="Tạo câu hỏi bằng AI" variant="outline" disabled={busy || !draft.title.trim() || draft.material.trim().length < 30}
+                <FptInput label="Nội dung bài giảng" value={draft.material} onChangeText={material => patchDraft({ material })}
+                    placeholder="Nhập hoặc dán bài giảng (ít nhất 30 ký tự)"
+                    style={{ height: 112, textAlignVertical: 'top' }} scrollEnabled maxLength={8000} multiline editable={!busy} />
+                <Text className="mb-3 text-sm text-slate-700" accessibilityLiveRegion="polite">
+                    {!draft.title.trim() ? 'Nhập tên bài kiểm tra. ' : ''}
+                    {materialLength < 30 ? `Bài giảng cần thêm ${30 - materialLength} ký tự.` :
+                        generating ? 'AI đang soạn câu hỏi…' : `Bài giảng có ${materialLength} ký tự.`}
+                </Text>
+                <FptButton title="Tạo câu hỏi bằng AI" variant="secondary" disabled={busy || !ready}
+                    style={!ready ? { backgroundColor: '#475569', borderColor: '#475569' } : undefined}
+                    textClassName={!ready ? 'text-white font-semibold' : ''}
+                    loading={generating}
                     onPress={() => {
-                        const action = () => void run(async () => patchDraft({ questions: await generateQuiz(classId, { title: draft.title, material: draft.material }) }));
+                        Keyboard.dismiss();
+                        const action = () => void run(async () => {
+                            setGenerating(true);
+                            try {
+                                patchDraft({ questions: await generateQuiz(classId, { title: draft.title, material: draft.material }) });
+                            } finally { setGenerating(false); }
+                        });
                         if (draft.questions.length) confirmAction('Tạo lại câu hỏi', 'Thao tác này sẽ thay các câu hiện tại trong bản nháp.', 'Tạo lại', action);
                         else action();
                     }} />
