@@ -36,6 +36,7 @@ export default function ManagerDashboard() {
     useFocusEffect(useCallback(() => { void load(); }, [load]));
 
     return <RoleScreen eyebrow="Quản lý đào tạo" title="Điều hành đào tạo" refreshing={loading} onRefresh={() => void load()}>
+        <RoleTile title="Tin nhắn" icon="chatbubbles-outline" onPress={() => router.push('/(common)/chat')} />
         {error ? <FptErrorBanner message={error} onRetry={() => void load()} /> : null}
         <View className="flex-row">
             <RoleStat label="Lớp đang mở" value={counts?.classes ?? '—'} />

@@ -229,6 +229,7 @@ export default function AdminDashboardScreen() {
                     </TouchableOpacity>
                 </View>
 
+                <FptButton title="Tin nhắn" className="mt-4" variant="secondary" onPress={() => router.push('/(common)/chat')} />
                 <FptButton title="Quản lý quy chế đào tạo" className="mt-4" variant="outline" onPress={() => router.push('/admin/policies')} />
                 <View className="mt-4 flex-row flex-wrap justify-between">
                     {visibleModules.map((module) => (

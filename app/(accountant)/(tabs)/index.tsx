@@ -65,6 +65,7 @@ export default function FinanceScreen() {
     const overdueInvoices = invoices.filter((invoice) => invoiceIsOverdue(invoice));
     const overdueAmount = overdueInvoices.reduce((total, invoice) => total + invoiceOutstanding(invoice), 0);
     return <RoleScreen title="Tổng quan tài chính" eyebrow="Kế toán" refreshing={loading} onRefresh={() => void refresh()}>
+        <RoleTile title="Tin nhắn" icon="chatbubbles-outline" onPress={() => router.push('/(common)/chat')} />
         {error ? <FptErrorBanner message={error} onRetry={() => void refresh()} /> : loading ? <ActivityIndicator color="#F26522" /> : <>
             <View className="flex-row">
                 <RoleStat label="Tổng hóa đơn" value={readInvoices ? invoices.length : '—'} />

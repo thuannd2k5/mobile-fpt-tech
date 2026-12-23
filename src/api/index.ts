@@ -191,8 +191,10 @@ export const callUpdateLead = (id: string, value: Partial<ILead>) =>
 // --- CONVERSATIONS & MESSAGES APIS ---
 export const callFetchMyConversations = () =>
     axios.get<any, IBackendRes<IConversation[]>>('/conversations/my-conversations');
-export const callFetchContacts = (page = 1) =>
-    list<IUserSummary & { _id: string; role?: { name: string } }>('users/contacts', `current=${page}&pageSize=25`).then(responseData);
+export const callFetchContacts = (page = 1, search = '') =>
+    list<IUserSummary & { _id: string; role?: { name: string } }>(
+        'users/contacts', `current=${page}&pageSize=25&search=${encodeURIComponent(search)}`,
+    ).then(responseData);
 export const callOpenConversation = (participant_id: string) =>
     create<IConversation>('conversations', { participant_id, type: 'DIRECT' }).then(responseData);
 export const callFetchMessage = (query = '') => list<IMessage>('messages', query);
