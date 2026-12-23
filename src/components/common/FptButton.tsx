@@ -36,7 +36,7 @@ export const FptButton: React.FC<FptButtonProps> = ({
         }
         switch (variant) {
             case 'primary':
-                return 'bg-fpt-orange border-fpt-orange active:bg-fpt-orangeDark shadow-sm';
+                return 'bg-fpt-orange border-fpt-orange active:bg-fpt-orangeDark';
             case 'secondary':
                 return 'bg-fpt-blue border-fpt-blue active:bg-fpt-blueDark';
             case 'outline':

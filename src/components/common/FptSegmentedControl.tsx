@@ -12,7 +12,7 @@ export function FptSegmentedControl<Value extends string>({ options, value, onCh
                 return (
                     <Pressable key={option.value} accessibilityRole="tab" accessibilityState={{ selected }}
                         onPress={() => onChange(option.value)}
-                        className={`min-h-[44px] flex-1 items-center justify-center rounded-xl px-1 py-2 ${selected ? 'bg-white shadow-sm' : 'active:bg-slate-200'}`}>
+                        className={`min-h-[44px] flex-1 items-center justify-center rounded-xl border px-1 py-2 ${selected ? 'border-slate-200 bg-white' : 'border-transparent active:bg-slate-200'}`}>
                         <Text className={`text-center text-sm font-semibold ${selected ? 'text-fpt-blue' : 'text-slate-600'}`}>{option.label}</Text>
                     </Pressable>
                 );
