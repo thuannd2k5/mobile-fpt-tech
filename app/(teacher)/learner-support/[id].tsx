@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Text } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import axios from '@/api/axios-customize';
+import axios, { aiRequestConfig } from '@/api/axios-customize';
 import { responseData, workflowError } from '@/api/response';
 import { FptButton, FptCard, FptEmptyState, FptInput, FptLoading } from '@/components/common';
 import FptErrorBanner from '@/components/common/FptErrorBanner';
@@ -35,7 +35,7 @@ export default function LearnerSupportScreen() {
         if (!active || busy) return;
         setBusy(true); setError(''); setNotice('');
         try {
-            const result = responseData(await axios.post<unknown, IBackendRes<{ source: string; message: string }>>(`${path}/${active}/draft`));
+            const result = responseData(await axios.post<unknown, IBackendRes<{ source: string; message: string }>>(`${path}/${active}/draft`, undefined, aiRequestConfig));
             setMessage(result.message);
             if (result.source === 'template') setNotice('Đã dùng lời nhắc mẫu. Bạn có thể sửa nội dung trước khi gửi.');
         } catch (err) { setError(workflowError(err, 'Không tạo được bản nháp.')); }

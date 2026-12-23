@@ -1,4 +1,4 @@
-import axios from './axios-customize';
+import axios, { aiRequestConfig } from './axios-customize';
 import { responseData } from './response';
 import type { IBackendRes } from '@/types/backend';
 
@@ -12,6 +12,6 @@ export type WeekPlan = {
 export const fetchWeekPlan = () =>
     axios.get<unknown, IBackendRes<WeekPlan>>('/study-plans/current').then(responseData);
 export const createWeekPlan = () =>
-    axios.post<unknown, IBackendRes<WeekPlan>>('/study-plans/current').then(responseData);
+    axios.post<unknown, IBackendRes<WeekPlan>>('/study-plans/current', undefined, aiRequestConfig).then(responseData);
 export const markStudyTask = (index: number, body: { week: string; done: boolean }) =>
     axios.patch<unknown, IBackendRes<WeekPlan>>(`/study-plans/current/tasks/${index}`, body).then(responseData);

@@ -1,4 +1,4 @@
-import axios from './axios-customize';
+import axios, { aiRequestConfig } from './axios-customize';
 import { responseData } from './response';
 import type { IBackendRes } from '@/types/backend';
 
@@ -19,7 +19,7 @@ export const fetchQuizzes = (classId: string) =>
 export const fetchQuiz = (classId: string, id: string) =>
     axios.get<unknown, IBackendRes<QuizDetail>>(`${base(classId)}/${id}`).then(responseData);
 export const generateQuiz = (classId: string, draft: Pick<QuizDraft, 'title' | 'material'>) =>
-    axios.post<unknown, IBackendRes<Question[]>>(`${base(classId)}/generate`, draft).then(responseData);
+    axios.post<unknown, IBackendRes<Question[]>>(`${base(classId)}/generate`, draft, aiRequestConfig).then(responseData);
 export const saveQuiz = (classId: string, draft: QuizDraft, published: boolean, id?: string) => {
     const data = { ...draft, published };
     return id ? axios.patch<unknown, IBackendRes<QuizDetail>>(`${base(classId)}/${id}`, data).then(responseData)

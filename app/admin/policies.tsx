@@ -61,7 +61,18 @@ export default function AdminPoliciesScreen() {
                     <Text className="font-bold text-slate-900">{row.title} · {row.section}</Text>
                     <Text className="mt-1 text-sm text-slate-600">{row.published ? 'Đang áp dụng' : 'Bản nháp hoặc đã ngừng áp dụng'}</Text>
                 </FptCard>)}
-                {!loading && !error && !rows.length ? <FptEmptyState title="Chưa có mục quy chế" /> : null}
+                {!loading && !error && !rows.length ? <FptCard>
+                    <FptEmptyState title="Chưa có mục quy chế" description="AI chỉ tra cứu các mục đang áp dụng. Hãy kiểm tra nội dung trước khi công bố." />
+                    <FptButton title="Dùng mẫu giữ chỗ 24 giờ" variant="outline" onPress={() => {
+                        setId(undefined);
+                        setEditing({
+                            title: 'Đăng ký lớp học',
+                            section: 'Giữ chỗ trong danh sách chờ',
+                            body: 'Khi lớp có chỗ, học viên trong danh sách chờ nhận được thông báo giữ chỗ. Học viên cần mở mục Danh sách chờ và xác nhận trong vòng 24 giờ kể từ khi được giữ chỗ.',
+                            published: false,
+                        });
+                    }} />
+                </FptCard> : null}
             </>}
         </ScrollView>
     </View>;

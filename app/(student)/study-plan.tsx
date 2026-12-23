@@ -42,6 +42,10 @@ export default function StudyPlanScreen() {
                 <Text className="mt-1 text-sm text-slate-700">{progress}/{tasks.length} buổi đã hoàn thành</Text>
                 <Text className="mt-1 text-xs text-slate-500">{data.plan.source === 'ai' ? 'Hoạt động ôn tập do AI gợi ý từ kết quả của bạn' : 'Hoạt động mẫu từ kết quả học tập của bạn'}</Text>
             </FptCard>
+            {data.plan.source === 'template' && progress < tasks.length ? (
+                <FptButton title="Thử lại AI cho các buổi chưa hoàn thành" variant="outline"
+                    className="mb-3" loading={busy} onPress={() => void change(createWeekPlan)} />
+            ) : null}
             {tasks.map((task, index) => <FptCard key={task.day} className="mb-3">
                 <Text className="text-xs font-semibold text-fpt-blue">Buổi {index + 1} · {task.minutes} phút</Text>
                 <Text className="mt-1 text-base font-bold text-slate-900">{task.topic}</Text>

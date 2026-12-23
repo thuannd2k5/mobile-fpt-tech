@@ -38,7 +38,8 @@ export default function PolicyHelpScreen() {
             <FptCard className="mb-4">
                 <Text className="text-sm font-bold text-slate-900">{asked}</Text>
                 <Text className="mt-2 text-sm leading-6 text-slate-700">{result.answer ||
-                    (result.source === 'sources' ? 'AI tạm thời không khả dụng. Bạn có thể đọc các mục liên quan bên dưới.' : 'Chưa có đủ căn cứ trong quy chế để trả lời câu hỏi này.')}</Text>
+                    (result.source === 'empty' ? 'Chưa có quy chế nào được công bố. Bạn có thể gửi câu hỏi cho tư vấn viên.'
+                        : result.source === 'sources' ? 'AI tạm thời không khả dụng. Bạn có thể đọc các mục liên quan bên dưới.' : 'Chưa có đủ căn cứ trong quy chế để trả lời câu hỏi này.')}</Text>
             </FptCard>
             {result.sources.length ? <RoleSection title={result.source === 'ai' ? 'Nguồn trích dẫn' : 'Mục quy chế liên quan'}>
                 {result.sources.map((source, index) => <FptCard key={`${source.id}/${index}`} className="mb-3">

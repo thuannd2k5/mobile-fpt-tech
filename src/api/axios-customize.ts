@@ -16,6 +16,7 @@ interface AccessTokenResponse {
 }
 
 const mutex = new Mutex();
+export const aiRequestConfig = { timeout: 45000 };
 const NO_RETRY_HEADER = 'x-no-retry';
 const expireSession = async () => {
     try {
